@@ -1,8 +1,0 @@
-=== Mistral Large 3 (cloud ref)  (openai:mistral-large-latest) ===
-
-
-########## short-explain ##########
-Unified memory on a Mac is a shared memory architecture where the CPU, GPU, and other processors access the same pool of RAM, eliminating the need to copy data between separate memory spaces. This design improves performance and efficiency by allowing faster data sharing and reducing latency for tasks like graphics rendering, machine learning, and multitasking. It’s a key feature of Apple Silicon (M-series) chips, enabling seamless collaboration between the system’s components.
-
-########## short-reason ##########
-The ball costs $0.05.

@@ -1,3 +1,0 @@
-model,engine,test,category,gen_tps_mean,gen_tps_std,prefill_tps_mean,prompt_tokens,wall_s_mean,accuracy
-Mistral Large 3 (cloud ref),openai,short-explain,general-short,43.77,7.18,,16,2.07,1.0
-Mistral Large 3 (cloud ref),openai,short-reason,general-short,11.1,2.99,,43,0.54,1.0

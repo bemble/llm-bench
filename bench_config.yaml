@@ -15,6 +15,11 @@ defaults:
   iters: 5               # measured iterations per (model, test)
   timeout: 600           # seconds per request
   code_timeout: 10       # seconds allowed for executing generated code
+  # Rate-limit handling: on HTTP 429/5xx, retry with exponential backoff
+  # (honoring a Retry-After header if the server sends one).
+  max_retries: 6         # retries before giving up on a request
+  retry_base_delay: 3    # seconds; doubles each retry (3, 6, 12, 24, ...)
+  retry_cap: 60          # max seconds to wait between retries
 
 # -----------------------------------------------------------------------------
 # Engines: how to talk to a server. `type` selects the adapter in bench_llm.py
@@ -52,18 +57,22 @@ engines:
     type: openai
     url: https://api.mistral.ai/v1/chat/completions
     api_key_env: MISTRAL_API_KEY
+    # Free tier is ~1 request/sec -- pace requests to avoid HTTP 429. Raise/lower
+    # to match your plan; combined with the retry/backoff in defaults this keeps
+    # long dataset runs from tripping the limit. Set to 0 on a paid tier.
+    request_delay: 1.5
 
 # -----------------------------------------------------------------------------
 # Models to compare. Comment out the ones you don't have yet.
 # -----------------------------------------------------------------------------
 models:
-  - name: Ollama 4B (MLX, reference)
+  - name: Ollama Qwen3.5 4B (MLX, reference)
     engine: ollama
     model: qwen3.5:4b-mlx
-  - name: Ollama 27B (MLX)
+  - name: Ollama Qwen3.6 27B (MLX)
     engine: ollama
     model: qwen3.6:27b-mlx
-  - name: Ollama 35B (MLX)
+  - name: Ollama Qwen3.6 35B (MLX)
     engine: ollama
     model: qwen3.6:35b-mlx
   # - name: Lemonade 27B (MTP, GGUF)
@@ -74,10 +83,10 @@ models:
   #   model: Qwen3.6-35B-A3B-MTP-GGUF
   # Claude cloud reference (needs ANTHROPIC_API_KEY set). Swap model ids as new
   # releases land; verify current names at docs.claude.com.
-  - name: Claude Haiku 4.5 (cloud ref)
+  - name: Claude Haiku 4.5
     engine: anthropic
     model: claude-haiku-4-5-20251001
-  - name: Claude Sonnet 4.6 (cloud ref)
+  - name: Claude Sonnet 4.6
     engine: anthropic
     model: claude-sonnet-4-6
   - name: Claude Opus 4.8 (cloud ref)
@@ -85,21 +94,21 @@ models:
     model: claude-opus-4-8
   # Mistral cloud reference (needs MISTRAL_API_KEY set). `-latest` aliases track
   # the current version automatically; pin a dated id if you want reproducibility.
-  - name: Mistral Large 3 (cloud ref)
+  - name: Mistral Large 3
     engine: mistral
     model: mistral-large-latest
-  - name: Mistral Medium 3.1 (cloud ref)
+  - name: Mistral Medium 3.1
     engine: mistral
     model: mistral-medium-latest
-  - name: Mistral Small 4 (cloud ref)
+  - name: Mistral Small 4
     engine: mistral
     model: mistral-small-latest
-  # - name: Magistral Medium (reasoning)
-  #   engine: mistral
-  #   model: magistral-medium-latest
-  # - name: Codestral (code)
-  #   engine: mistral
-  #   model: codestral-latest
+  - name: Magistral Medium (reasoning)
+    engine: mistral
+    model: magistral-medium-latest
+  - name: Codestral (code)
+    engine: mistral
+    model: codestral-latest
 
 # -----------------------------------------------------------------------------
 # Tests. Each test has a category, a prompt (literal or generated), and a list
@@ -221,3 +230,247 @@ tests:
           assert merge_intervals([[1,4],[4,5]]) == [[1,5]]
           assert merge_intervals([]) == []
           assert merge_intervals([[5,6],[1,2]]) == [[1,2],[5,6]]
+
+  # ---- reference benchmarks (vendored JSONL subsets) ----------------------
+  # These run one model call per item and grade pass/fail automatically.
+  # Files ship with tiny DEMO data so the harness works immediately; replace
+  # them with real subsets:  python3 fetch_datasets.py   (needs internet).
+  # `grader`: code (run unit tests) | numeric (GSM8K) | mc (MMLU-Pro letter).
+  # `limit` caps items; max_tokens is raised since these need room to answer.
+  - id: humaneval
+    category: code
+    dataset: {file: datasets/humanevalplus.jsonl, grader: code, limit: 20}
+    max_tokens: 768
+    iters: 1
+    warmup: 0
+  - id: mbpp
+    category: code
+    dataset: {file: datasets/mbppplus.jsonl, grader: code, limit: 20}
+    max_tokens: 768
+    iters: 1
+    warmup: 0
+  - id: gsm8k
+    category: reasoning
+    dataset: {file: datasets/gsm8k.jsonl, grader: numeric, limit: 20}
+    max_tokens: 1024
+    iters: 1
+    warmup: 0
+  - id: mmlu-pro
+    category: knowledge
+    dataset: {file: datasets/mmlu_pro.jsonl, grader: mc, limit: 20}
+    max_tokens: 512
+    iters: 1
+    warmup: 0
+
+  # ---- instruction / plan following (IFEval-style) ------------------------
+  # Each constraint in the prompt maps to one verifiable check; the score is the
+  # fraction of constraints satisfied. Measures fidelity, not a new time metric
+  # (speed is the usual tok/s -- a longer plan just generates more tokens).
+  - id: if-bullets
+    category: instruction-following
+    max_tokens: 384
+    prompt: |
+      Write exactly three bullet points about the Python language. Rules:
+      - every line must start with "- "
+      - include the word "readable" in the first bullet and "used" in the last
+      - do not mention the word "Java"
+    checks:
+      - {type: bullet_count, value: 3}
+      - {type: keywords_all, values: [readable, used]}
+      - {type: ordering, values: [readable, used]}
+      - {type: forbidden, values: [Java]}
+
+  - id: if-json
+    category: instruction-following
+    max_tokens: 256
+    prompt: |
+      Output ONLY a JSON object (no prose, no code fence) describing Python with
+      exactly these keys: "language", "year", "typed". Use year 1991 and typed false.
+    checks:
+      - {type: json_valid, required_keys: [language, year, typed]}
+      - {type: keywords_all, values: ["1991"]}
+
+  - id: if-format-end
+    category: instruction-following
+    max_tokens: 256
+    prompt: |
+      In under 40 words, state what a hash map is and give one example use.
+      End your response with the exact word: DONE
+    checks:
+      - {type: max_words, value: 40}
+      - {type: ends_with, value: DONE}
+
+  # ---- data manipulation: write code to cross multiple CSVs ---------------
+  - id: csv-join-sum
+    category: data-csv
+    max_tokens: 768
+    prompt: |
+      Two CSV files are in the current directory. customers.csv has columns
+      id,region. orders.csv has columns customer_id,amount. Using only the
+      Python standard library, write a function `answer()` that returns the
+      total order amount (as an int) for customers whose region is "EU".
+      Return only code.
+    checks:
+      - type: python_exec
+        files:
+          customers.csv: |
+            id,region
+            1,EU
+            2,US
+            3,EU
+          orders.csv: |
+            customer_id,amount
+            1,100
+            2,50
+            3,200
+            1,30
+        test: |
+          assert answer() == 330, answer()
+
+  - id: csv-top-product
+    category: data-csv
+    max_tokens: 768
+    prompt: |
+      products.csv is in the current directory with columns product,qty,price.
+      Using only the Python standard library, write a function `answer()` that
+      returns the product (a string) with the highest total revenue, where
+      revenue = sum of qty*price for that product. Return only code.
+    checks:
+      - type: python_exec
+        files:
+          products.csv: |
+            product,qty,price
+            A,2,10
+            B,1,50
+            A,3,10
+            C,5,5
+            B,1,50
+        test: |
+          assert answer() == "B", answer()
+
+  # ---- data manipulation: reason over CSVs inline (no code) ---------------
+  - id: csv-inline-sum
+    category: data-inline
+    max_tokens: 512
+    prompt: |
+      Two tables:
+
+      employees:
+      id,dept
+      1,eng
+      2,sales
+      3,eng
+
+      salaries:
+      id,salary
+      1,100
+      2,90
+      3,110
+
+      What is the total salary of the "eng" department? Reply with just the number.
+    checks:
+      - {type: numeric, value: 210}
+
+  # ---- data manipulation at scale: cross two ~50k-row CSVs ----------------
+  # Measures BOTH whether the model's code is correct AND how fast that code runs
+  # (recorded as code_exec_s_mean) -- a hash join vs an O(n^2) scan shows here.
+  # Generate the fixtures first:  python3 make_csv_fixtures.py
+  - id: csv-cross-50k
+    category: data-csv-perf
+    max_tokens: 768
+    iters: 3
+    prompt: |
+      Two CSV files are in the current directory, each with about 50,000 rows.
+      users.csv has columns user_id,region. events.csv has columns
+      event_id,user_id,amount (amount is an integer). Using only the Python
+      standard library, write a function `answer()` that returns the total
+      amount (as an int) of all events belonging to users whose region is "EU".
+      Efficiency matters -- the files are large. Return only code.
+    checks:
+      - type: python_exec
+        code_timeout: 30
+        copy_from:
+          - datasets/fixtures/users.csv
+          - datasets/fixtures/events.csv
+          - datasets/fixtures/expected.json
+        test: |
+          import json, time
+          exp = json.load(open('expected.json'))
+          t = time.perf_counter()
+          res = answer()
+          print('__EXEC_SECONDS__=%.4f' % (time.perf_counter() - t))
+          assert res == exp['eu_total'], (res, exp['eu_total'])
+
+  # ---- implement a real (small) program from a precise spec ---------------
+  # The prompt is a complete plan; each requirement is a separate executable
+  # check, so accuracy = fraction of the spec implemented correctly. Time to
+  # implement = wall / tok-s (needs a big token budget).
+  - id: impl-pokemon
+    category: implementation
+    max_tokens: 4096
+    iters: 1
+    prompt: |
+      Implement a small Pokemon-style battle engine in a single Python module.
+      Follow this specification EXACTLY (names, signatures, and formulas matter,
+      and there is NO randomness). Return only Python code.
+
+      1. type_multiplier(move_type, target_type) -> float
+         Effectiveness multipliers (all lowercase type names):
+           fire  vs grass = 2.0 | fire  vs water = 0.5 | fire  vs fire  = 0.5
+           water vs fire  = 2.0 | water vs grass = 0.5 | water vs water = 0.5
+           grass vs water = 2.0 | grass vs fire  = 0.5 | grass vs grass = 0.5
+         Any pair not listed above (including anything involving "normal") = 1.0.
+
+      2. class Move(name, power, type)   # constructor takes these, as attributes
+
+      3. class Pokemon(name, max_hp, attack, defense, speed, type, moves)
+         - moves is a list of Move; hp starts equal to max_hp
+         - method is_fainted() -> bool  (True when hp <= 0)
+
+      4. damage(attacker, defender, move) -> int
+         Formula (integer floor):
+           floor( (attacker.attack * move.power / defender.defense)
+                  * type_multiplier(move.type, defender.type) / 5 ) + 2
+
+      5. apply_damage(defender, dmg): set defender.hp = max(0, defender.hp - dmg)
+
+      6. battle(p1, p2) -> str  (returns the winner's name)
+         - each Pokemon always uses moves[0]
+         - per round, the higher-speed Pokemon attacks first; on a speed tie p1
+           attacks first
+         - after each attack, apply damage; if the defender is fainted, return
+           the attacker's name immediately
+         - cap at 100 rounds; if reached, the Pokemon with more remaining hp wins
+           (on an hp tie, p1 wins)
+    checks:
+      - type: python_exec   # type chart
+        test: |
+          assert type_multiplier('fire','grass') == 2.0
+          assert type_multiplier('fire','water') == 0.5
+          assert type_multiplier('water','fire') == 2.0
+          assert type_multiplier('normal','fire') == 1.0
+          assert type_multiplier('electric','rock') == 1.0
+      - type: python_exec   # damage formula
+        test: |
+          a = Pokemon('A', 100, 100, 50, 100, 'fire', [Move('m', 40, 'fire')])
+          d = Pokemon('D', 100, 50, 50, 50, 'grass', [Move('n', 40, 'grass')])
+          assert damage(a, d, a.moves[0]) == 34, damage(a, d, a.moves[0])
+          n1 = Pokemon('N1', 100, 50, 50, 10, 'normal', [Move('q', 50, 'normal')])
+          n2 = Pokemon('N2', 100, 50, 50, 10, 'normal', [Move('q', 50, 'normal')])
+          assert damage(n1, n2, n1.moves[0]) == 12, damage(n1, n2, n1.moves[0])
+      - type: python_exec   # hp / fainting
+        test: |
+          p = Pokemon('P', 30, 10, 10, 10, 'normal', [Move('m', 10, 'normal')])
+          assert p.hp == 30 and p.is_fainted() is False
+          apply_damage(p, 40)
+          assert p.hp == 0 and p.is_fainted() is True
+      - type: python_exec   # battle: faster/stronger wins
+        test: |
+          p1 = Pokemon('Charmander', 100, 100, 50, 100, 'fire', [Move('ember', 40, 'fire')])
+          p2 = Pokemon('Bulbasaur', 100, 50, 50, 50, 'grass', [Move('vine', 40, 'grass')])
+          assert battle(p1, p2) == 'Charmander', battle(p1, p2)
+      - type: python_exec   # battle: speed order decides who strikes first
+        test: |
+          fast = Pokemon('Fast', 10, 1000, 10, 200, 'normal', [Move('hit', 40, 'normal')])
+          slow = Pokemon('Slow', 10, 1000, 10, 5, 'normal', [Move('hit', 40, 'normal')])
+          assert battle(fast, slow) == 'Fast', battle(fast, slow)

@@ -1,0 +1,439 @@
+=== Mistral Large 3  (openai:mistral-large-latest) ===
+
+
+########## short-explain ##########
+Unified memory on a Mac is a shared memory architecture where the CPU, GPU, and other processors access the same pool of RAM, eliminating the need to copy data between separate memory spaces. This design improves performance and efficiency by allowing faster data sharing and reducing latency. It’s a key feature of Apple Silicon (M-series) chips, enabling seamless multitasking and better power efficiency.
+
+########## short-reason ##########
+0.05
+
+########## long-context ##########
+Section 137 discusses how item 137 relates to item 136 and item 138, along with its trade-offs.
+
+########## long-summary ##########
+The 1815 eruption of Mount Tambora spewed ash and aerosols into the atmosphere, blocking sunlight and triggering global cooling. This led to the "Year Without a Summer" in 1816, causing crop failures and food shortages, while also inspiring Mary Shelley to write *Frankenstein* during the unseasonable cold.
+
+########## code-fib ##########
+```python
+def fib(n):
+    """
+    Return a list of the first n Fibonacci numbers starting from 0.
+
+    Parameters:
+    n (int): The number of Fibonacci numbers to generate.
+
+    Returns:
+    list: A list containing the first n Fibonacci numbers.
+    """
+    if n <= 0:
+        return []
+    elif n == 1:
+        return [0]
+    fib_sequence = [0, 1]
+    for i in range(2, n):
+        fib_sequence.append(fib_sequence[-1] + fib_sequence[-2])
+    return fib_sequence[:n]
+```
+
+########## code-palindrome ##########
+```python
+import re
+
+def is_palindrome(s):
+    cleaned = re.sub(r'[^a-zA-Z0-9]', '', s).lower()
+    return cleaned == cleaned[::-1]
+```
+
+########## code-lru ##########
+```python
+class LRUCache:
+    def __init__(self, capacity: int):
+        self.capacity = capacity
+        self.cache = {}
+        self.usage = []
+
+    def get(self, key: int) -> int:
+        if key in self.cache:
+            self.usage.remove(key)
+            self.usage.append(key)
+            return self.cache[key]
+        return -1
+
+    def put(self, key: int, value: int) -> None:
+        if key in self.cache:
+            self.usage.remove(key)
+        elif len(self.cache) >= self.capacity:
+            lru = self.usage.pop(0)
+            del self.cache[lru]
+        self.cache[key] = value
+        self.usage.append(key)
+```
+
+########## code-interval-merge ##########
+```python
+def merge_intervals(intervals):
+    if not intervals:
+        return []
+
+    intervals.sort(key=lambda x: x[0])
+    merged = [intervals[0]]
+
+    for current in intervals[1:]:
+        last = merged[-1]
+        if current[0] <= last[1]:
+            last[1] = max(last[1], current[1])
+        else:
+            merged.append(current)
+
+    return merged
+```
+
+########## humaneval ##########
+solved 3/3
+
+--- demo-HE-0: PASS ---
+```python
+def add(a, b):
+    """Return the sum of a and b."""
+    return a + b
+```
+--- demo-HE-1: PASS ---
+```python
+def reverse_string(s):
+    """Return s reversed."""
+    return s[::-1]
+```
+--- demo-HE-2: PASS ---
+```python
+def count_vowels(s):
+    """Return the number of vowels (aeiou) in s, case-insensitive."""
+    vowels = {'a', 'e', 'i', 'o', 'u'}
+    return sum(1 for char in s.lower() if char in vowels)
+```
+
+########## mbpp ##########
+solved 3/3
+
+--- demo-MBPP-0: PASS ---
+```python
+def min_cost(a, b):
+    return min(a, b)
+```
+--- demo-MBPP-1: PASS ---
+```python
+def is_even(n):
+    return n % 2 == 0
+```
+--- demo-MBPP-2: PASS ---
+```python
+def factorial(n):
+    if n < 0:
+        raise ValueError("Factorial is not defined for negative numbers")
+    result = 1
+    for i in range(1, n + 1):
+        result *= i
+    return result
+```
+
+########## gsm8k ##########
+solved 3/3
+
+--- demo-GSM-0: PASS ---
+**Solution:**
+
+1. **Clips sold in April:**
+   Natalia sold **48** clips in April.
+
+2. **Clips sold in May:**
+   She sold half as many clips in May as she did in April.
+   \[
+   \text{May clips} = \frac{1}{2} \times 48 = 24
+   \]
+
+3. **Total clips sold:**
+   Add the clips sold in April and May to find the total.
+   \[
+   \text{Total clips} = 48 + 24 = 72
+   \]
+
+**Final Answer:**
+\[
+\boxed{72}
+\]
+--- demo-GSM-1: PASS ---
+**Solution:**
+
+1. **Blue Fiber:**
+   The robe requires **2 bolts** of blue fiber.
+
+2. **White Fiber:**
+   The amount of white fiber needed is half that of blue fiber.
+   \[
+   \text{White fiber} = \frac{1}{2} \times 2 = 1 \text{ bolt}
+   \]
+
+3. **Total Bolts:**
+   Add the bolts of blue and white fiber together.
+   \[
+   \text{Total bolts} = 2 \text{ (blue)} + 1 \text{ (white)} = 3 \text{ bolts}
+   \]
+
+**Final Answer:**
+\[
+\boxed{3}
+\]
+--- demo-GSM-2: PASS ---
+**Solution:**
+
+1. **Convert minutes to hours:**
+
+   Weng worked for 50 minutes. Since there are 60 minutes in an hour, we convert 50 minutes to hours by dividing by 60.
+
+   \[
+   50 \text{ minutes} \div 60 = \frac{5}{6} \text{ hours}
+   \]
+
+2. **Calculate earnings:**
+
+   Weng earns \$12 per hour. Multiply her hourly rate by the fraction of an hour she worked.
+
+   \[
+   \$12 \times \frac{5}{6} = \$10
+   \]
+
+**Final Answer:**
+
+\[
+\boxed{10}
+\]
+
+########## mmlu-pro ##########
+solved 3/3
+
+--- demo-MMLU-0: PASS ---
+C
+--- demo-MMLU-1: PASS ---
+B
+--- demo-MMLU-2: PASS ---
+B
+
+########## if-bullets ##########
+- Python is known for its **readable** syntax, making it easier to write and maintain code.
+- It supports multiple programming paradigms, including procedural, object-oriented, and functional styles.
+- The language is widely **used** in web development, data science, and automation.
+
+########## if-json ##########
+{"language":"Python","year":1991,"typed":false}
+
+########## if-format-end ##########
+A hash map is a data structure that stores key-value pairs for fast lookups. Example: Storing user IDs (keys) and their profiles (values). DONE
+
+########## csv-join-sum ##########
+```python
+import csv
+
+def answer():
+    eu_customers = set()
+    with open('customers.csv', 'r') as cust_file:
+        reader = csv.DictReader(cust_file)
+        for row in reader:
+            if row['region'] == 'EU':
+                eu_customers.add(row['id'])
+
+    total = 0
+    with open('orders.csv', 'r') as ord_file:
+        reader = csv.DictReader(ord_file)
+        for row in reader:
+            if row['customer_id'] in eu_customers:
+                total += int(row['amount'])
+
+    return total
+```
+
+########## csv-top-product ##########
+```python
+import csv
+
+def answer():
+    revenue = {}
+    with open('products.csv', newline='') as csvfile:
+        reader = csv.DictReader(csvfile)
+        for row in reader:
+            product = row['product']
+            qty = int(row['qty'])
+            price = float(row['price'])
+            revenue[product] = revenue.get(product, 0) + qty * price
+
+    return max(revenue.items(), key=lambda x: x[1])[0]
+```
+
+########## csv-inline-sum ##########
+210
+
+
++++++ 1-100/61-70/70.py
+# 70. Climbing Stairs
+# You are climbing a staircase. It takes n steps to reach the top.
+# Each time you can either climb 1 or 2 steps. In how many distinct ways can you climb to the top?
+
+class Solution:
+    def climbStairs(self, n: int) -> int:
+        if n == 1:
+            return 1
+        if n == 2:
+            return 2
+
+        dp = [0] * (n + 1)
+        dp[1] = 1
+        dp[2] = 2
+
+        for i in range(3, n + 1):
+            dp[i] = dp[i - 1] + dp[i - 2]
+
+        return dp[n]
+
+# Time Complexity: O(n)
+# Space Complexity: O(n) (can be optimized to O(1) by using variables instead of an array)
+
+# Alternative solution with O(1) space:
+class Solution:
+    def climbStairs(self, n: int) -> int:
+        if n == 1:
+            return 1
+        if n == 2:
+            return 2
+
+        prev1, prev2 = 2, 1
+        for i in range(3, n + 1):
+            current = prev1 + prev2
+            prev2 = prev1
+            prev1 = current
+
+        return prev1
+
+
++++++ 1-100/61-70/61.py
+# 61. Rotate List
+# Given the head of a linked list, rotate the list to the right by k places.
+
+class ListNode:
+    def __init__(self, val=0, next=None):
+        self.val = val
+        self.next = next
+
+class Solution:
+    def rotateRight(self, head: ListNode, k: int) -> ListNode:
+        if not head or not head.next or k == 0:
+            return head
+
+        # Calculate the length of the list
+        length = 1
+        tail = head
+        while tail.next:
+            tail = tail.next
+            length += 1
+
+        # Make the list circular
+        tail.next = head
+
+        # Calculate the effective rotation
+        k = k % length
+        steps_to_new_tail = length - k - 1
+
+########## csv-cross-50k ##########
+```python
+import csv
+
+def answer():
+    eu_users = set()
+    with open('users.csv', 'r') as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            if row['region'] == 'EU':
+                eu_users.add(row['user_id'])
+
+    total = 0
+    with open('events.csv', 'r') as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            if row['user_id'] in eu_users:
+                total += int(row['amount'])
+
+    return total
+```
+
+########## impl-pokemon ##########
+```python
+def type_multiplier(move_type, target_type):
+    multipliers = {
+        ('fire', 'grass'): 2.0,
+        ('fire', 'water'): 0.5,
+        ('fire', 'fire'): 0.5,
+        ('water', 'fire'): 2.0,
+        ('water', 'grass'): 0.5,
+        ('water', 'water'): 0.5,
+        ('grass', 'water'): 2.0,
+        ('grass', 'fire'): 0.5,
+        ('grass', 'grass'): 0.5,
+    }
+    return multipliers.get((move_type, target_type), 1.0)
+
+class Move:
+    def __init__(self, name, power, type):
+        self.name = name
+        self.power = power
+        self.type = type
+
+class Pokemon:
+    def __init__(self, name, max_hp, attack, defense, speed, type, moves):
+        self.name = name
+        self.max_hp = max_hp
+        self.hp = max_hp
+        self.attack = attack
+        self.defense = defense
+        self.speed = speed
+        self.type = type
+        self.moves = moves
+
+    def is_fainted(self):
+        return self.hp <= 0
+
+def damage(attacker, defender, move):
+    multiplier = type_multiplier(move.type, defender.type)
+    dmg = (attacker.attack * move.power / defender.defense) * multiplier / 5
+    return int(dmg) + 2
+
+def apply_damage(defender, dmg):
+    defender.hp = max(0, defender.hp - dmg)
+
+def battle(p1, p2):
+    for _ in range(100):
+        # Determine attack order
+        if p1.speed >= p2.speed:
+            first, second = p1, p2
+        else:
+            first, second = p2, p1
+
+        # First attacker attacks
+        move = first.moves[0]
+        dmg = damage(first, second, move)
+        apply_damage(second, dmg)
+        if second.is_fainted():
+            return first.name
+
+        # Second attacker attacks if still alive
+        if not second.is_fainted():
+            move = second.moves[0]
+            dmg = damage(second, first, move)
+            apply_damage(first, dmg)
+            if first.is_fainted():
+                return second.name
+
+    # After 100 rounds, determine winner by remaining HP
+    if p1.hp > p2.hp:
+        return p1.name
+    elif p2.hp > p1.hp:
+        return p2.name
+    else:
+        return p1.name
+```

@@ -1,0 +1,341 @@
+=== Ollama Qwen3.6 27B (MLX)  (ollama:qwen3.6:27b-mlx) ===
+
+
+########## short-explain ##########
+Unified Memory Architecture (UMA) integrates the system’s main memory directly with both the Central Processing Unit (CPU) and Graphics Processing Unit (GPU) on Apple Silicon chips. This design allows all processors to access the same physical pool of RAM simultaneously, eliminating the need for data to be copied back and forth between separate memory banks. Consequently, this results in significantly faster data transfer speeds, reduced latency, and more efficient performance for graphics-intensive and compute-heavy tasks.
+
+########## short-reason ##########
+$0.05
+
+########## long-context ##########
+Section 137 covers topic 137, explaining how item 137 relates to items 136 and 138, and lists trade-offs for 137.
+
+########## long-summary ##########
+The eruption of Mount Tambora released ash and sulfate aerosols into the atmosphere, which dimmed sunlight and triggered global crop failures known as the "Year Without a Summer." This resulting cold weather forced writers to stay indoors at Lake Geneva, where Mary Shelley began writing *Frankenstein*.
+
+########## code-fib ##########
+```python
+def fib(n):
+    """Return a list of the first n Fibonacci numbers starting from 0."""
+    if n <= 0:
+        return []
+    elif n == 1:
+        return [0]
+    
+    fibs = [0, 1]
+    for _ in range(2, n):
+        fibs.append(fibs[-1] + fibs[-2])
+    
+    return fibs
+```
+
+########## code-palindrome ##########
+```python
+def is_palindrome(s):
+    cleaned = ''.join(char.lower() for char in s if char.isalnum())
+    return cleaned == cleaned[::-1]
+```
+
+########## code-lru ##########
+```python
+from collections import OrderedDict
+
+
+class LRUCache:
+    def __init__(self, capacity: int):
+        self.cache = OrderedDict()
+        self.capacity = capacity
+
+    def get(self, key: int) -> int:
+        if key not in self.cache:
+            return -1
+        # Move to end (most recently used)
+        self.cache.move_to_end(key)
+        return self.cache[key]
+
+    def put(self, key: int, value: int) -> None:
+        if key in self.cache:
+            self.cache.move_to_end(key)
+        self.cache[key] = value
+        if len(self.cache) > self.capacity:
+            # Pop the first item (least recently used)
+            self.cache.popitem(last=False)
+```
+
+########## code-interval-merge ##########
+```python
+def merge_intervals(intervals):
+    if not intervals:
+        return []
+    
+    # Sort by start time
+    intervals.sort(key=lambda x: x[0])
+    
+    merged = [intervals[0]]
+    
+    for current in intervals[1:]:
+        last = merged[-1]
+        
+        # If current overlaps with last, merge them
+        if current[0] <= last[1]:
+            merged[-1] = [last[0], max(last[1], current[1])]
+        else:
+            merged.append(current)
+    
+    return merged
+```
+
+########## humaneval ##########
+solved 3/3
+
+--- demo-HE-0: PASS ---
+```python
+def add(a, b):
+    """Return the sum of a and b."""
+    return a + b
+```
+--- demo-HE-1: PASS ---
+```python
+def reverse_string(s):
+     """Return s reversed."""
+     return s[::-1]
+```
+--- demo-HE-2: PASS ---
+```python
+def count_vowels(s):
+    """Return the number of vowels (aeiou) in s, case-insensitive."""
+    return sum(1 for char in s if char.lower() in 'aeiou')
+```
+
+########## mbpp ##########
+solved 3/3
+
+--- demo-MBPP-0: PASS ---
+```python
+def min_cost(a, b):
+    return a if a < b else b
+```
+--- demo-MBPP-1: PASS ---
+```python
+def is_even(n):
+    return n % 2 == 0
+```
+--- demo-MBPP-2: PASS ---
+```python
+def factorial(n):
+    if n <= 1:
+        return 1
+    result = 1
+    for i in range(2, n + 1):
+        result *= i
+    return result
+```
+
+########## gsm8k ##########
+solved 3/3
+
+--- demo-GSM-0: PASS ---
+First, determine how many clips Natalia sold in May. Since she sold half as many as in April (48 clips), we calculate:
+$$48 / 2 = 24 \text{ clips}$$
+
+Next, add the number of clips sold in April and May to find the total:
+$$48 + 24 = 72 \text{ clips}$$
+
+72
+--- demo-GSM-1: PASS ---
+To determine the total number of bolts required for the robe, we first identify the amount of each type of fiber needed:
+
+1.  **Blue fiber**: The problem states that 2 bolts are required.
+2.  **White fiber**: The problem states that "half that much" white fiber is needed. This refers to half the amount of blue fiber.
+    *   Calculation: $2 \times 0.5 = 1$ bolt of white fiber.
+
+Now, we sum the bolts of both colors to find the total:
+$$2 \text{ (blue)} + 1 \text{ (white)} = 3 \text{ bolts}$$
+
+3
+--- demo-GSM-2: PASS ---
+To find out how much Weng earned, we first need to convert her working time from minutes to hours, since her hourly rate is given in dollars per hour.
+
+1.  **Convert minutes to hours:**
+    There are 60 minutes in an hour.
+    $$ \text{Time in hours} = \frac{50}{60} = \frac{5}{6} \text{ hours} $$
+
+2.  **Calculate earnings:**
+    Multiply the hourly rate by the time worked in hours.
+    $$ \text{Earnings} = \$12 \times \frac{5}{6} $$
+    $$ \text{Earnings} = \frac{12 \times 5}{6} = \frac{60}{6} = 10 $$
+
+Weng earned $10.
+
+10
+
+########## mmlu-pro ##########
+solved 3/3
+
+--- demo-MMLU-0: PASS ---
+C
+--- demo-MMLU-1: PASS ---
+B
+--- demo-MMLU-2: PASS ---
+B
+
+########## if-bullets ##########
+- Python is widely recognized for its clean syntax, making code highly readable and easy to learn.
+- It supports multiple programming paradigms, including procedural, object-oriented, and functional styles.
+- The language is extensively used in fields such as data science, web development, and artificial intelligence.
+
+########## if-json ##########
+{"language": "Python", "year": 1991, "typed": false}
+
+########## if-format-end ##########
+A hash map stores key-value pairs using hash functions for fast access. Example: caching user profiles by ID to enable rapid retrieval during web sessions. DONE
+
+########## csv-join-sum ##########
+```python
+import csv
+
+def answer():
+    with open('customers.csv', 'r') as f:
+        reader = csv.DictReader(f)
+        eu_customers = {row['id'] for row in reader if row['region'] == 'EU'}
+    
+    total = 0
+    with open('orders.csv', 'r') as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            if row['customer_id'] in eu_customers:
+                total += int(row['amount'])
+    
+    return total
+```
+
+########## csv-top-product ##########
+```python
+import csv
+from collections import defaultdict
+
+
+def answer():
+    revenue_by_product = defaultdict(float)
+    with open("products.csv", newline="") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            product = row["product"]
+            qty = float(row["qty"])
+            price = float(row["price"])
+            revenue_by_product[product] += qty * price
+    if not revenue_by_product:
+        return None
+    return max(revenue_by_product, key=revenue_by_product.get)
+```
+
+########## csv-inline-sum ##########
+210
+
+########## csv-cross-50k ##########
+```python
+def answer():
+    # First, read users.csv and collect user_ids with region "EU" into a set
+    eu_users = set()
+    with open("users.csv", "r") as f:
+        header = next(f)  # Skip header
+        for line in f:
+            parts = line.strip().split(",")
+            if len(parts) >= 2 and parts[1] == "EU":
+                eu_users.add(parts[0])
+
+    # Then, iterate through events.csv and sum amounts for users in eu_users
+    total_amount = 0
+    with open("events.csv", "r") as f:
+        header = next(f)  # Skip header
+        for line in f:
+            parts = line.strip().split(",")
+            if len(parts) >= 3 and parts[1] in eu_users:
+                total_amount += int(parts[2])
+
+    return total_amount
+```
+
+########## impl-pokemon ##########
+```python
+import math
+
+def type_multiplier(move_type, target_type):
+    multipliers = {
+        ('fire', 'grass'): 2.0,
+        ('fire', 'water'): 0.5,
+        ('fire', 'fire'): 0.5,
+        ('water', 'fire'): 2.0,
+        ('water', 'grass'): 0.5,
+        ('water', 'water'): 0.5,
+        ('grass', 'water'): 2.0,
+        ('grass', 'fire'): 0.5,
+        ('grass', 'grass'): 0.5,
+    }
+    return multipliers.get((move_type, target_type), 1.0)
+
+class Move:
+    def __init__(self, name, power, type):
+        self.name = name
+        self.power = power
+        self.type = type
+
+class Pokemon:
+    def __init__(self, name, max_hp, attack, defense, speed, type, moves):
+        self.name = name
+        self.max_hp = max_hp
+        self.attack = attack
+        self.defense = defense
+        self.speed = speed
+        self.type = type
+        self.moves = moves
+        self.hp = max_hp
+
+    def is_fainted(self):
+        return self.hp <= 0
+
+def damage(attacker, defender, move):
+    multiplier = type_multiplier(move.type, defender.type)
+    dmg_float = (attacker.attack * move.power / defender.defense) * multiplier / 5
+    return math.floor(dmg_float) + 2
+
+def apply_damage(defender, dmg):
+    defender.hp = max(0, defender.hp - dmg)
+
+def battle(p1, p2):
+    for round_num in range(100):
+        # Determine who attacks first
+        if p1.speed > p2.speed:
+            attacker, defender = p1, p2
+        else:
+            attacker, defender = p2, p1
+
+        move = attacker.moves[0]
+        dmg = damage(attacker, defender, move)
+        apply_damage(defender, dmg)
+
+        if defender.is_fainted():
+            return attacker.name
+
+        # Switch roles for the second attack of the round
+        # If p1 went first, now p2 attacks p1. If p2 went first, now p1 attacks p2.
+        if attacker == p1:
+            attacker, defender = p2, p1
+        else:
+            attacker, defender = p1, p2
+
+        move = attacker.moves[0]
+        dmg = damage(attacker, defender, move)
+        apply_damage(defender, dmg)
+
+        if defender.is_fainted():
+            return attacker.name
+
+    # Cap at 100 rounds reached
+    if p1.hp > p2.hp:
+        return p1.name
+    elif p2.hp > p1.hp:
+        return p2.name
+    else:
+        return p1.name
+```

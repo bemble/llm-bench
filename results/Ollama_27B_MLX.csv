@@ -1,9 +1,0 @@
-model,engine,test,category,gen_tps_mean,gen_tps_std,prefill_tps_mean,prompt_tokens,wall_s_mean,accuracy
-Ollama 27B (MLX),ollama,short-explain,general-short,20.09,0.01,252.9,25,4.55,1.0
-Ollama 27B (MLX),ollama,short-reason,general-short,20.1,0.01,527.5,52,0.39,1.0
-Ollama 27B (MLX),ollama,long-context,general-long,19.37,0.03,64133.1,6586,2.33,1.0
-Ollama 27B (MLX),ollama,long-summary,general-long,20.01,0.01,1138.2,113,3.3,1.0
-Ollama 27B (MLX),ollama,code-fib,code,20.16,0.08,462.8,47,6.07,1.0
-Ollama 27B (MLX),ollama,code-palindrome,code,20.15,0.09,434.9,44,2.05,1.0
-Ollama 27B (MLX),ollama,code-lru,code-complex,20.11,0.09,923.9,94,8.9,0.8
-Ollama 27B (MLX),ollama,code-interval-merge,code-complex,19.98,0.02,480.6,54,6.75,1.0

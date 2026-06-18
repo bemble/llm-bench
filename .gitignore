@@ -6,6 +6,9 @@
 results/dashboard.html
 _site/
 
+# Large generated CSV fixtures (regenerate with make_csv_fixtures.py)
+datasets/fixtures/
+
 # Python
 __pycache__/
 *.pyc

@@ -1,0 +1,3 @@
+{"id": "demo-MMLU-0", "prompt": "Answer with the single letter of the correct option.\n\nWhat is the capital of France?\nA. Berlin\nB. Madrid\nC. Paris\nD. Rome\n\nAnswer:", "answer": "C"}
+{"id": "demo-MMLU-1", "prompt": "Answer with the single letter of the correct option.\n\nWhich gas do plants primarily absorb during photosynthesis?\nA. Oxygen\nB. Carbon dioxide\nC. Nitrogen\nD. Hydrogen\n\nAnswer:", "answer": "B"}
+{"id": "demo-MMLU-2", "prompt": "Answer with the single letter of the correct option.\n\nWhat is 7 multiplied by 8?\nA. 54\nB. 56\nC. 63\nD. 49\n\nAnswer:", "answer": "B"}

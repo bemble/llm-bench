@@ -1,0 +1,344 @@
+=== Claude Sonnet 4.6  (anthropic:claude-sonnet-4-6) ===
+
+
+########## short-explain ##########
+Unified memory on a Mac is a architecture where the CPU, GPU, and other processors share a single pool of high-bandwidth, low-latency memory, rather than having separate dedicated memory for each component. This means data does not need to be copied back and forth between different memory pools, making tasks that involve both the CPU and GPU — such as video editing or machine learning — significantly faster and more efficient. Apple introduced this design with its Apple Silicon chips (starting with the M1), allowing the system to dynamically allocate memory to whichever processor needs it most at any given time.
+
+########## short-reason ##########
+**$0.05**
+
+########## long-context ##########
+Section 137 discusses topic 137, explaining how item 137 relates to item 136 and item 138, and listing trade-offs for 137.
+
+########## long-summary ##########
+The 1815 eruption of Mount Tambora filled the atmosphere with ash and aerosols, blocking sunlight across the Northern Hemisphere. This caused widespread crop failures, food shortages, a "Year Without a Summer," and also inspired Mary Shelley to write Frankenstein while confined indoors at Lake Geneva.
+
+########## code-fib ##########
+```python
+def fib(n):
+    """
+    Return a list of the first n Fibonacci numbers starting from 0.
+
+    Args:
+        n (int): The number of Fibonacci numbers to generate.
+
+    Returns:
+        list: A list containing the first n Fibonacci numbers.
+
+    Examples:
+        >>> fib(0)
+        []
+        >>> fib(1)
+        [0]
+        >>> fib(5)
+        [0, 1, 1, 2, 3]
+        >>> fib(10)
+        [0, 1, 1, 2, 3, 5, 8, 13, 21, 34]
+    """
+    if n <= 0:
+        return []
+    if n == 1:
+        return [0]
+
+    fibonacci = [0, 1]
+    for i in range(2, n):
+        fibonacci.append(fibonacci[i - 1] + fibonacci[i - 2])
+
+    return fibonacci
+```
+
+########## code-palindrome ##########
+```python
+import re
+
+def is_palindrome(s):
+    cleaned = re.sub(r'[^a-zA-Z0-9]', '', s).lower()
+    return cleaned == cleaned[::-1]
+```
+
+########## code-lru ##########
+```python
+from collections import OrderedDict
+
+class LRUCache:
+    def __init__(self, capacity: int):
+        self.capacity = capacity
+        self.cache = OrderedDict()
+
+    def get(self, key: int) -> int:
+        if key not in self.cache:
+            return -1
+        self.cache.move_to_end(key)
+        return self.cache[key]
+
+    def put(self, key: int, value: int) -> None:
+        if key in self.cache:
+            self.cache.move_to_end(key)
+            self.cache[key] = value
+        else:
+            if len(self.cache) >= self.capacity:
+                self.cache.popitem(last=False)
+            self.cache[key] = value
+```
+
+########## code-interval-merge ##########
+```python
+def merge_intervals(intervals):
+    if not intervals:
+        return []
+    
+    sorted_intervals = sorted(intervals, key=lambda x: x[0])
+    merged = [sorted_intervals[0]]
+    
+    for start, end in sorted_intervals[1:]:
+        last = merged[-1]
+        if start <= last[1]:
+            last[1] = max(last[1], end)
+        else:
+            merged.append([start, end])
+    
+    return merged
+```
+
+########## humaneval ##########
+solved 3/3
+
+--- demo-HE-0: PASS ---
+```python
+def add(a, b):
+    """Return the sum of a and b."""
+    return a + b
+```
+--- demo-HE-1: PASS ---
+```python
+def reverse_string(s):
+    """Return s reversed."""
+    return s[::-1]
+```
+--- demo-HE-2: PASS ---
+```python
+def count_vowels(s):
+    """Return the number of vowels (aeiou) in s, case-insensitive."""
+    return sum(1 for c in s.lower() if c in 'aeiou')
+```
+
+########## mbpp ##########
+solved 3/3
+
+--- demo-MBPP-0: PASS ---
+```python
+def min_cost(a, b):
+    return min(a, b)
+```
+--- demo-MBPP-1: PASS ---
+```python
+def is_even(n):
+    return n % 2 == 0
+```
+--- demo-MBPP-2: PASS ---
+```python
+def factorial(n):
+    if n == 0 or n == 1:
+        return 1
+    return n * factorial(n - 1)
+```
+
+########## gsm8k ##########
+solved 3/3
+
+--- demo-GSM-0: PASS ---
+Natalia sold 48 clips in April and 48/2 = 24 clips in May.
+
+Total: 48 + 24 = **72**
+--- demo-GSM-1: PASS ---
+Blue fiber: 2 bolts
+White fiber: half of 2 = 1 bolt
+
+Total: 2 + 1 = **3**
+--- demo-GSM-2: PASS ---
+## Reasoning
+
+Weng earns $12 per hour (60 minutes).
+
+She worked 50 minutes.
+
+Earnings = $12 × (50/60) = $12 × 5/6 = $10
+
+**$10**
+
+########## mmlu-pro ##########
+solved 3/3
+
+--- demo-MMLU-0: PASS ---
+C
+--- demo-MMLU-1: PASS ---
+B
+--- demo-MMLU-2: PASS ---
+B
+
+########## if-bullets ##########
+- Python is known for its clean and readable syntax, making it accessible to beginners and experienced developers alike.
+- Python supports multiple programming paradigms, including object-oriented, functional, and procedural styles.
+- Python is widely used in fields such as data science, web development, artificial intelligence, and automation.
+
+########## if-json ##########
+{
+  "language": "Python",
+  "year": 1991,
+  "typed": false
+}
+
+########## if-format-end ##########
+A hash map is a data structure that stores key-value pairs, using a hash function to enable fast data retrieval. Example: storing user IDs as keys with profile data as values for quick lookups. DONE
+
+########## csv-join-sum ##########
+```python
+import csv
+
+def answer():
+    # Read customers and find EU customer ids
+    eu_customer_ids = set()
+    with open('customers.csv', newline='') as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            if row['region'] == 'EU':
+                eu_customer_ids.add(row['id'])
+    
+    # Sum order amounts for EU customers
+    total = 0
+    with open('orders.csv', newline='') as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            if row['customer_id'] in eu_customer_ids:
+                total += int(row['amount'])
+    
+    return total
+```
+
+########## csv-top-product ##########
+```python
+import csv
+
+def answer():
+    revenues = {}
+    with open('products.csv', newline='') as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            product = row['product']
+            revenue = float(row['qty']) * float(row['price'])
+            revenues[product] = revenues.get(product, 0) + revenue
+    return max(revenues, key=lambda p: revenues[p])
+```
+
+########## csv-inline-sum ##########
+210
+
+########## csv-cross-50k ##########
+```python
+def answer():
+    import csv
+
+    # First pass: collect EU user IDs
+    eu_users = set()
+    with open('users.csv', newline='') as f:
+        reader = csv.reader(f)
+        header = next(reader)
+        user_id_idx = header.index('user_id')
+        region_idx = header.index('region')
+        for row in reader:
+            if row[region_idx] == 'EU':
+                eu_users.add(row[user_id_idx])
+
+    # Second pass: sum amounts for EU users
+    total = 0
+    with open('events.csv', newline='') as f:
+        reader = csv.reader(f)
+        header = next(reader)
+        user_id_idx = header.index('user_id')
+        amount_idx = header.index('amount')
+        for row in reader:
+            if row[user_id_idx] in eu_users:
+                total += int(row[amount_idx])
+
+    return total
+```
+
+########## impl-pokemon ##########
+```python
+import math
+
+def type_multiplier(move_type, target_type):
+    table = {
+        ("fire", "grass"): 2.0,
+        ("fire", "water"): 0.5,
+        ("fire", "fire"): 0.5,
+        ("water", "fire"): 2.0,
+        ("water", "grass"): 0.5,
+        ("water", "water"): 0.5,
+        ("grass", "water"): 2.0,
+        ("grass", "fire"): 0.5,
+        ("grass", "grass"): 0.5,
+    }
+    return table.get((move_type, target_type), 1.0)
+
+
+class Move:
+    def __init__(self, name, power, type):
+        self.name = name
+        self.power = power
+        self.type = type
+
+
+class Pokemon:
+    def __init__(self, name, max_hp, attack, defense, speed, type, moves):
+        self.name = name
+        self.max_hp = max_hp
+        self.attack = attack
+        self.defense = defense
+        self.speed = speed
+        self.type = type
+        self.moves = moves
+        self.hp = max_hp
+
+    def is_fainted(self):
+        return self.hp <= 0
+
+
+def damage(attacker, defender, move):
+    result = math.floor(
+        (attacker.attack * move.power / defender.defense)
+        * type_multiplier(move.type, defender.type) / 5
+    ) + 2
+    return result
+
+
+def apply_damage(defender, dmg):
+    defender.hp = max(0, defender.hp - dmg)
+
+
+def battle(p1, p2):
+    for _ in range(100):
+        # Determine attack order
+        if p1.speed >= p2.speed:
+            first, second = p1, p2
+        else:
+            first, second = p2, p1
+
+        # First attacker attacks
+        dmg = damage(first, second, first.moves[0])
+        apply_damage(second, dmg)
+        if second.is_fainted():
+            return first.name
+
+        # Second attacker attacks
+        dmg = damage(second, first, second.moves[0])
+        apply_damage(first, dmg)
+        if first.is_fainted():
+            return second.name
+
+    # Cap reached: pokemon with more hp wins; tie goes to p1
+    if p1.hp >= p2.hp:
+        return p1.name
+    else:
+        return p2.name
+```

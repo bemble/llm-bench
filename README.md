@@ -45,11 +45,18 @@ After a run, turn the CSVs into an interactive dashboard:
 python3 make_graphs.py            # writes results/dashboard.html
 ```
 
-Open `results/dashboard.html` in a browser. It contains three charts —
-generation speed by model, accuracy by category, and a speed-vs-accuracy
-scatter (top-right is best). It's a single self-contained file that reads
-whatever `results/*.csv` exist; Chart.js loads from a CDN, so view it online
-(no extra Python dependency). Override paths with `--results-dir` / `--out`.
+Open `results/dashboard.html` in a browser. It's tabbed:
+
+- **Overall** — generation speed by model, accuracy by category group, and a
+  speed-vs-accuracy scatter (top-right is best).
+- **One tab per group** (General, Code, Data, Knowledge & reasoning,
+  Instruction-following, …) — accuracy by individual test, speed by model, and
+  for Data the generated-code runtime chart (the 50k-CSV crossing time).
+
+Fine categories are folded into groups by `group_of()` in `make_graphs.py` —
+tweak that to regroup. It's a single self-contained file that reads whatever
+`results/*.csv` exist; Chart.js loads from a CDN, so view it online (no extra
+Python dependency). Override paths with `--results-dir` / `--out`.
 
 ## Publish to GitHub Pages
 
@@ -134,6 +141,13 @@ Medium 3.1, and Small 4. Pin a dated id (e.g. `mistral-large-2512`) if you want 
 fixed, reproducible target. Same speed caveat as Claude: it's a cloud endpoint, so
 read the accuracy column, not tok/s.
 
+**Rate limits.** Mistral's free tier is ~1 request/sec and trips HTTP 429. The
+harness handles this two ways: a per-engine `request_delay` (set to `1.5`s on the
+`mistral` engine — lower it on a paid tier, raise it if you still see 429s) paces
+requests, and any 429/5xx is retried with exponential backoff (`max_retries`,
+`retry_base_delay`, `retry_cap` in `defaults`, honoring a `Retry-After` header).
+The same `request_delay` knob works on any engine.
+
 Caveat: Claude runs in the cloud, so its tok/s includes network latency and is
 **not** comparable to local decode speed — use the accuracy column for Claude,
 not the speed columns. Swap model ids (`claude-haiku-4-5-...`, `claude-sonnet-4-6`,
@@ -141,8 +155,40 @@ not the speed columns. Swap model ids (`claude-haiku-4-5-...`, `claude-sonnet-4-
 
 ## Add a test
 
-Each test has a `category`, a `prompt`, and `checks`. Categories currently cover
-the four buckets: `general-short`, `general-long`, `code`, `code-complex`.
+Each test has a `category`, a `prompt`, and `checks`. Categories in the shipped
+config: `general-short`, `general-long`, `code`, `code-complex`, plus reference
+benchmarks (`reasoning`, `knowledge`), instruction-following
+(`instruction-following`), data manipulation (`data-csv` for write-code-to-
+join-CSVs, `data-inline` for reasoning over inline tables, `data-csv-perf` for
+crossing two large CSVs), and `implementation` (build a program from a spec).
+Categories are free text — add your own and they show up automatically in the
+dashboard.
+
+### Large-CSV performance + generated-code runtime
+
+`csv-cross-50k` measures how fast a model's *generated code* crosses two ~50k-row
+CSV files, not just whether it's correct. The `python_exec` check supports
+`copy_from: [paths]` (large fixtures copied into the run dir instead of inlined),
+and if the test prints `__EXEC_SECONDS__=<t>` the harness records it as a new
+`code_exec_s_mean` column. A hash join finishes in ~0.1s; a naive O(n²) scan
+blows the `code_timeout` and scores 0 — so solution efficiency is visible.
+
+Generate the fixtures first (they're git-ignored — too big to commit):
+
+```bash
+python3 make_csv_fixtures.py            # 50,000 rows each, seeded
+python3 bench_llm.py --category data-csv-perf
+```
+
+### Implement-from-spec (`impl-pokemon`)
+
+A complete plan for a small Pokémon-style battle engine (types, damage formula,
+turn order, win condition) where **each requirement is a separate executable
+check**, so accuracy = the fraction of the spec implemented correctly and "time
+to implement" is the wall/tok-s (it uses a large `max_tokens`). To add your own
+spec test: write an unambiguous, deterministic prompt and one `python_exec` check
+per requirement. Keep a correct reference implementation as the selftest canned
+answer so the spec and its test suite stay mutually consistent.
 
 ```yaml
   - id: my-test
@@ -161,15 +207,55 @@ Check types:
 |------|--------|-------------|
 | `keywords_all` | `values: [...]` | all substrings present (case-insensitive) |
 | `keywords_any` | `values: [...]`, `min: N` (default 1) | ≥ N substrings present |
+| `forbidden` | `values: [...]` | none of the substrings appear |
+| `ordering` | `values: [...]` | substrings appear in the given order |
 | `regex` | `pattern: "..."`, `flags: i` | pattern matches |
 | `max_sentences` | `value: N` | ≤ N sentences |
 | `min_words` / `max_words` | `value: N` | word-count bound |
-| `python_exec` | `test: \| <asserts>` | extracted code + asserts run with exit 0 |
+| `line_count` | `value: N` or `min`/`max` | non-empty line count |
+| `bullet_count` | `value: N` | exactly N bullet/numbered lines |
+| `starts_with` / `ends_with` | `value: "..."` | response starts/ends with the text |
+| `json_valid` | `required_keys: [...]` (opt) | parses as a JSON object (with those keys) |
+| `numeric` | `value: N` | the last number in the response equals N |
+| `python_exec` | `test: \| <asserts>`, `files: {name: content}` (opt) | extracted code + asserts run with exit 0; `files` are written to the run dir first (e.g. CSV fixtures) |
 
 A test's score is the fraction of its checks that pass; category and overall
 scores are the means. `python_exec` extracts the largest fenced code block from
 the response (or the whole text if none), appends your asserts, and runs it in a
 subprocess with a timeout (`code_timeout` in `defaults:`).
+
+## Reference benchmarks
+
+Besides the hand-written prompts, the harness can run standard public benchmarks,
+graded automatically:
+
+| id | benchmark | category | grader |
+|----|-----------|----------|--------|
+| `humaneval` | HumanEval+ | code | runs unit tests (pass@1) |
+| `mbpp` | MBPP+ | code | runs unit tests |
+| `gsm8k` | GSM8K | reasoning | numeric match on the final number |
+| `mmlu-pro` | MMLU-Pro | knowledge | the chosen A–J letter |
+
+Each is a `dataset:` test in the config pointing at a vendored JSONL file. The
+repo ships **tiny demo files** (ids prefixed `demo-`) so it runs immediately;
+replace them with real, reproducible subsets:
+
+```bash
+pip install datasets
+python3 fetch_datasets.py            # 20 items each, seed 0 (reproducible)
+python3 bench_llm.py --category code # then run, e.g. just the code benchmarks
+```
+
+`fetch_datasets.py` pulls from HuggingFace, samples a seeded subset, validates
+every code task (executes the reference solution against its tests, dropping any
+that don't pass), and writes `datasets/*.jsonl`. Commit those for reproducibility.
+
+Notes: dataset tests use a larger `max_tokens` and `iters: 1` (accuracy, not speed
+variance — though tok/s is still recorded). The MMLU-Pro grader parses the answer
+letter heuristically ("the answer is C", else the last lone A–J), which is good but
+not perfect. HumanEval/MBPP saturate near the top for strong models; they separate
+small local models well. LiveCodeBench/SWE-bench (contamination-resistant / real
+repos) are deliberately out of scope — too heavy for a lightweight local runner.
 
 ## Notes on the numbers
 

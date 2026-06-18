@@ -1,0 +1,420 @@
+=== Ollama Qwen3.5 4B (MLX, reference)  (ollama:qwen3.5:4b-mlx) ===
+
+
+########## short-explain ##########
+Unified Memory on Apple Silicon Macs uses the same physical pool of RAM for both processing and graphics rendering tasks, eliminating the need for separate video memory buffers. By dynamically sharing this shared resource between the CPU, GPU, and other accelerators like Neural Engines, macOS can manage hardware efficiently without requiring developers to explicitly specify different address spaces. This architectural approach results in faster data transfer speeds and improved performance across applications that leverage multiple hardware units simultaneously.
+
+########## short-reason ##########
+0.05
+
+########## long-context ##########
+Section 137 discusses topic 137 and explains how item 137 relates to items 136 and 138, along with its trade-offs.
+
+########## long-summary ##########
+The massive eruption of Mount Tambora in 1816 released vast amounts of ash and aerosols that blocked sunlight and caused catastrophic crop failures, leading to the "Year Without a Summer." This devastating global winter forced writers at Lake Geneva to stay indoors, resulting in Mary Shelley beginning her novel *Frankenstein*.
+
+########## code-fib ##########
+```python
+def fib(n):
+    """
+    Returns a list of the first n Fibonacci numbers starting from 0.
+
+    Args:
+        n (int): The number of Fibonacci terms to return.
+
+    Returns:
+        List[int]: A list containing the first n Fibonacci numbers.
+
+    Example:
+        >>> fib(5)
+        [0, 1, 1, 2, 3]
+    """
+    if n <= 0:
+        return []
+    
+    result = []
+    prev, curr = 0, 1
+    
+    for _ in range(n):
+        result.append(prev)
+        prev, curr = curr, prev + curr
+        
+    return result
+```
+
+########## code-palindrome ##########
+```python
+import string
+
+def is_palindrome(s):
+    cleaned = ''.join(char.lower() for char in s if char.isalnum())
+    return cleaned == cleaned[::-1]
+```
+
+########## code-lru ##########
+```python
+class LRUCache:
+    def __init__(self, capacity: int):
+        if capacity < 1:
+            raise ValueError("Capacity must be at least 1")
+        
+        self.capacity = capacity
+        
+        # Doubly linked list using dict for O(1) access and insertion/deletion
+        self.cache = {}  # key -> (value, node_head, node_tail)
+        self.head = object()  # Dummy head (least recent)
+        self.tail = object()  # Dummy tail (most recent)
+        
+        # Initialize the dummy nodes with each other's pointers
+        self.head.next = self.tail
+        self.tail.prev = self.head
+
+    def _add_to_head(self, key):
+        """Add a node to the front (most recently used position)."""
+        # Remove old entry if exists
+        if key in self.cache:
+            _, node_prev, node_next = self.cache[key]
+            node_prev.next = node_next
+            node_next.prev = node_prev
+            
+        # Create new node (dummy->new->tail)
+        prev_node = self.head.next
+        new_entry = (self.cache[key][0], prev_node, self.tail)
+
+########## code-interval-merge ##########
+```python
+def merge_intervals(intervals):
+    if not intervals:
+        return []
+
+    # Sort intervals based on the start time
+    intervals.sort(key=lambda x: x[0])
+
+    merged = [intervals[0]]
+
+    for current in intervals[1:]:
+        last_end = merged[-1][1]
+        current_start = current[0]
+
+        if current_start <= last_end + 1:
+            # Merge if overlapping or contiguous (depending on definition, usually strict overlap < end/start)
+            # Standard interpretation for "overlapping" means start <= end of previous
+            merged[-1] = [last_end, max(last_end, current[1])]
+        else:
+            merged.append(current)
+
+    return merged
+```
+
+########## humaneval ##########
+solved 2/3
+
+--- demo-HE-0: PASS ---
+```python
+def add(a, b):
+    """Return the sum of a and b."""
+    return a + b
+```
+--- demo-HE-1: FAIL ---
+```python
+def reverse_string(s):
+     """Return s reversed."""
+    return s[::-1]
+```
+--- demo-HE-2: PASS ---
+```python
+def count_vowels(s):
+    """Return the number of vowels (aeiou) in s, case-insensitive."""
+    vowels = 'aeiou'
+    return sum(1 for char in s.lower() if char in vowels)
+```
+
+########## mbpp ##########
+solved 3/3
+
+--- demo-MBPP-0: PASS ---
+```python
+def min_cost(a: int, b: int) -> int:
+    return a if a < b else b
+```
+--- demo-MBPP-1: PASS ---
+```python
+def is_even(n):
+    return n % 2 == 0
+```
+--- demo-MBPP-2: PASS ---
+def factorial(n):
+    if n < 0:
+        raise ValueError("n must be non-negative")
+    result = 1
+    for i in range(2, n + 1):
+        result *= i
+    return result
+
+########## gsm8k ##########
+solved 3/3
+
+--- demo-GSM-0: PASS ---
+**Reasoning:**
+1. Natalia sold 48 clips in April.
+2. She sold half as many in May, which is $48 / 2 = 24$ clips.
+3. To find the total amount sold, add the sales from both months: $48 + 24$.
+
+**Final Answer:**
+72
+--- demo-GSM-1: PASS ---
+**Reasoning:**
+1.  **Blue fiber:** The problem states the robe takes 2 bolts.
+2.  **White fiber:** It takes "half that much" white fiber as blue fiber. Half of 2 is $2 / 2 = 1$ bolt.
+3.  **Total:** Add the bolts for both fibers together: $2 \text{ (blue)} + 1 \text{ (white)} = 3$ bolts.
+
+Final Answer: 3
+--- demo-GSM-2: PASS ---
+To find out how much Weng earned:
+1. First, convert the time from minutes to hours because the pay rate is per hour. There are 60 minutes in an hour, so $50 \div 60 = \frac{5}{6}$ hours (or approximately 0.833 hours).
+2. Next, multiply the hourly wage by the number of hours worked: $12 \times \frac{5}{6}$.
+3. This calculation simplifies to $2 \times 5 = 10$.
+
+She earned **$10**.
+
+########## mmlu-pro ##########
+solved 3/3
+
+--- demo-MMLU-0: PASS ---
+C
+--- demo-MMLU-1: PASS ---
+B
+--- demo-MMLU-2: PASS ---
+B
+
+########## if-bullets ##########
+- Python is renowned for its highly readable syntax that makes code easy to understand.
+- The language features a vast ecosystem of libraries that enable developers to build complex applications quickly.
+- It remains one of the most widely used programming languages today due to its clear documentation and community support.
+
+########## if-json ##########
+{"language": "Python", "year": 1991, "typed": false}
+
+########## if-format-end ##########
+A hash map is a data structure mapping keys to values for fast lookups. An example use is storing user login details by username. DONE
+
+########## csv-join-sum ##########
+```python
+import csv
+
+def answer():
+    eu_total = 0
+    
+    with open('customers.csv', 'r') as f:
+        customer_regions = {}
+        reader = csv.DictReader(f)
+        for row in reader:
+            customer_regions[row['id']] = row['region']
+    
+    with open('orders.csv', 'r') as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            if customer_regions.get(row['customer_id']) == 'EU':
+                eu_total += int(row['amount'])
+    
+    return eu_total
+```
+
+########## csv-top-product ##########
+```python
+import csv
+from collections import defaultdict
+
+def answer():
+    revenues = defaultdict(float)
+    
+    with open('products.csv', newline='', encoding='utf-8') as file:
+        reader = csv.DictReader(file)
+        for row in reader:
+            product = row['product']
+            qty = int(row['qty'])
+            price = float(row['price'])
+            revenues[product] += qty * price
+    
+    # Find the product with the highest revenue
+    max_revenue = -1
+    best_product = ''
+    
+    for product, revenue in revenues.items():
+        if revenue > max_revenue:
+            max_revenue = revenue
+            best_product = product
+            
+    return best_product
+```
+
+########## csv-inline-sum ##########
+210
+
+########## csv-cross-50k ##########
+```python
+import csv
+from collections import defaultdict
+
+def answer():
+    # Use a generator expression for memory efficiency on events.csv
+    # First, load user regions lazily or in batches if possible, 
+    # but with ~50k rows, loading all into a dict is acceptable.
+    
+    # Create mapping of user_id -> region from users.csv
+    user_regions = {}
+    
+    with open('users.csv', 'r', newline='', encoding='utf-8') as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            user_id = int(row['user_id'])
+            user_regions[user_id] = row['region']
+    
+    # Sum amounts from events.csv, filtering by region on the fly
+    total_amount = 0
+    
+    with open('events.csv', 'r', newline='', encoding='utf-8') as f:
+        reader = csv.DictReader(f)
+        
+        for row in reader:
+            user_id = int(row['user_id'])
+            amount = int(row['amount'])
+            
+            # Only process if the user belongs to EU
+            if user_regions[user_id] == 'EU':
+                total_amount += amount
+                
+    return total_amount
+```
+
+########## impl-pokemon ##########
+```python
+def type_multiplier(move_type: str, target_type: str) -> float:
+    """
+    Returns the effectiveness multiplier between a move type and a target type.
+    Based on explicit rules; any unspecified pair defaults to 1.0.
+    """
+    # Pairs with specific multipliers
+    if move_type == "fire" and target_type in ["grass"]: return 2.0
+    if move_type == "fire" and target_type == "water": return 0.5
+    
+    if move_type == "water" and target_type == "fire": return 2.0
+    if move_type == "water" and target_type == "grass": return 0.5
+    if move_type == "water" and target_type == "water": return 0.5
+    
+    if move_type == "grass" and target_type == "water": return 2.0
+    if move_type == "grass" and target_type == "fire": return 0.5
+    if move_type == "grass" and target_type == "grass": return 0.5
+    
+    # Default is 1.0 for all other pairs (including Normal vs anything)
+    return 1.0
+
+class Move:
+    def __init__(self, name: str, power: int, move_type: str):
+        """Constructor takes these as attributes."""
+        self.name = name
+        self.power = power
+        self.type = move_type
+
+class Pokemon:
+    def __init__(self, name: str, max_hp: int, attack: int, defense: int, speed: int, type_: str, moves: list):
+        self.name = name
+        self.max_hp = max_hp
+        self.attack = attack
+        self.defense = defense
+        self.speed = speed
+        self.type = type_
+        self.moves = moves
+        self.hp = max_hp  # Starts equal to max_hp
+
+    def is_fainted(self) -> bool:
+        """Returns True when hp <= 0."""
+        return self.hp <= 0
+
+def damage(attacker: Pokemon, defender: Pokemon, move: Move) -> int:
+    """
+    Calculates damage using the specified integer floor formula.
+    Formula: floor((attacker.attack * move.power / defender.defense 
+                    * type_multiplier(move.type, defender.type) / 5)) + 2
+    Note: Python's division operator is float-based, so we use int() for floor.
+    """
+    calc_value = (attacker.attack * move.power * 
+                  type_multiplier(move.type, defender.type))
+    
+    # We need integer division behavior for the formula's "/ 5" part to match C/Java logic often implied in games
+    # However, Python's // operator is floor division which matches 'floor' description if we apply it carefully.
+    # To strictly follow "floor(... / 5)", we should do float division then int().
+    # But integer arithmetic is safer and equivalent if we use // 5 on the product before dividing?
+    # Let's re-read: floor( (A * P / D * Mult) / 5 )
+    # In Python, A*P*D_mult might not be divisible by 5 evenly.
+    # If we do int((attacker.attack * move.power * type_multiplier(...) / 5)), that matches the spec exactly.
+    
+    raw_value = (attacker.attack * move.power) / defender.defense
+    eff_val = raw_value * type_multiplier(move.type, defender.type)
+    
+    # Convert to float first to ensure we respect 'floor' on the division result properly before adding 2
+    # Actually, standard integer arithmetic: floor(X/Y) where X is int and Y is int.
+    # Since move.power and defense are ints, but type_multiplier returns float, the numerator is float.
+    # We must cast to float first then take floor.
+    
+    final_calc = eff_val / 5
+    return int(final_calc) + 2
+
+def apply_damage(defender: Pokemon, dmg: int):
+    """Sets defender.hp = max(0, defender.hp - dmg)."""
+    new_hp = defender.hp - dmg
+    if new_hp < 0:
+        new_hp = 0
+    defender.hp = new_hp
+
+def battle(p1: Pokemon, p2: Pokemon) -> str:
+    """
+    Runs a battle simulation. Returns the winner's name.
+    - Each Pokemon uses moves[0].
+    - Higher speed attacks first; on tie, p1 attacks first.
+    - After attack, apply damage. If defender fainted, return attacker's name immediately.
+    - Cap at 100 rounds; if reached, the Pokemon with more remaining hp wins (p1 wins on tie).
+    """
+    # Store moves reference to get the same move for both
+    p1_move = p1.moves[0]
+    p2_move = p2.moves[0]
+    
+    max_rounds = 100
+    
+    for round_num in range(1, max_rounds + 1):
+        # Determine who goes first based on speed
+        if p1.speed > p2.speed:
+            attacker, defender = p1, p2
+            next_attacker, next_defender = p2, p1
+        elif p2.speed > p1.speed:
+            attacker, defender = p2, p1
+            next_attacker, next_defender = p1, p2
+        else: 
+            # Speed tie: p1 attacks first
+            attacker, defender = p1, p2
+            next_attacker, next_defender = p2, p1
+        
+        # Calculate damage
+        if attacker == p1:
+            d_val = damage(attacker, defender, p1_move)
+        else:
+            d_val = damage(attacker, defender, p2_move)
+        
+        # Apply damage
+        apply_damage(defender, d_val)
+        
+        # Check for faint
+        if defender.is_fainted():
+            if next_defender is p1:
+                return p1.name
+            else:
+                return p2.name
+    
+    # Loop finished (reached 100 rounds), determine winner by remaining HP
+    if p1.hp > p2.hp:
+        return p1.name
+    elif p2.hp > p1.hp:
+        return p2.name
+    else:
+        return p1.name # Tie goes to p1
+```

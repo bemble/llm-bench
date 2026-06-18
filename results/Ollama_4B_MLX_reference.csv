@@ -1,9 +1,0 @@
-model,engine,test,category,gen_tps_mean,gen_tps_std,prefill_tps_mean,prompt_tokens,wall_s_mean,accuracy
-"Ollama 4B (MLX, reference)",ollama,short-explain,general-short,90.72,0.16,1304.4,25,1.07,0.7
-"Ollama 4B (MLX, reference)",ollama,short-reason,general-short,90.93,0.92,2750.3,52,0.1,1.0
-"Ollama 4B (MLX, reference)",ollama,long-context,general-long,85.35,0.19,323969.8,6586,0.53,1.0
-"Ollama 4B (MLX, reference)",ollama,long-summary,general-long,90.15,0.46,5887.0,113,0.76,1.0
-"Ollama 4B (MLX, reference)",ollama,code-fib,code,90.56,0.38,2227.0,47,2.56,0.4
-"Ollama 4B (MLX, reference)",ollama,code-palindrome,code,90.82,0.19,2270.7,44,0.9,1.0
-"Ollama 4B (MLX, reference)",ollama,code-lru,code-complex,90.6,0.09,4637.0,94,2.78,0.2
-"Ollama 4B (MLX, reference)",ollama,code-interval-merge,code-complex,90.51,0.24,2762.9,54,1.93,0.8

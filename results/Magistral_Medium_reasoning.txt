@@ -1,0 +1,4 @@
+=== Magistral Medium (reasoning)  (openai:magistral-medium-latest) ===
+
+
+########## short-explain ##########

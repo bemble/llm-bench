@@ -36,6 +36,7 @@ import argparse
 import statistics
 import subprocess
 import tempfile
+import shutil
 import re
 import urllib.request
 import urllib.error
@@ -120,16 +121,44 @@ def resolve_prompt(test):
 
 
 # ============================================================================
-# HTTP helper
+# HTTP helper -- with retry/backoff for rate limits (429) and transient 5xx.
+# Tunable via defaults: max_retries, retry_base_delay, retry_cap (seconds).
 # ============================================================================
+_RETRY = {"max_retries": 5, "base_delay": 2.0, "cap": 60.0}
+
+
 def post_json(url, body, headers=None, timeout=600):
     data = json.dumps(body).encode("utf-8")
     h = {"Content-Type": "application/json"}
     if headers:
         h.update(headers)
-    req = urllib.request.Request(url, data=data, headers=h, method="POST")
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+    for attempt in range(_RETRY["max_retries"] + 1):
+        req = urllib.request.Request(url, data=data, headers=h, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            # 429 = rate limited, 5xx = transient -> back off and retry.
+            if e.code in (429, 500, 502, 503, 504) and attempt < _RETRY["max_retries"]:
+                ra = e.headers.get("Retry-After") if e.headers else None
+                if ra and str(ra).strip().isdigit():
+                    delay = float(ra)
+                else:
+                    delay = _RETRY["base_delay"] * (2 ** attempt)
+                delay = min(delay, _RETRY["cap"])
+                print(f"    [HTTP {e.code}] rate limited; retry "
+                      f"{attempt+1}/{_RETRY['max_retries']} in {delay:.0f}s", flush=True)
+                time.sleep(delay)
+                continue
+            raise
+
+
+def throttle(engine):
+    """Optional fixed pause before a request, to stay under a cloud API's rate
+    limit. Set `request_delay: <seconds>` on the engine (e.g. Mistral free tier)."""
+    d = engine.get("request_delay")
+    if d:
+        time.sleep(float(d))
 
 
 # ============================================================================
@@ -214,6 +243,7 @@ def run_openai(engine, model, prompt, cfg):
         "stream": False,
         "max_tokens": cfg["max_tokens"],
     }
+    throttle(engine)
     t0 = time.perf_counter()
     d = post_json(engine["url"], body, headers=headers, timeout=cfg["timeout"])
     wall = time.perf_counter() - t0
@@ -249,6 +279,7 @@ def run_anthropic(engine, model, prompt, cfg):
         "max_tokens": cfg["max_tokens"],
         "messages": [{"role": "user", "content": prompt}],
     }
+    throttle(engine)
     t0 = time.perf_counter()
     d = post_json(engine["url"], body, headers=headers, timeout=cfg["timeout"])
     wall = time.perf_counter() - t0
@@ -333,21 +364,105 @@ def check_max_words(text, value, **_):
     return len(text.split()) <= value
 
 
-def check_python_exec(text, test, code_timeout=10, **_):
-    """Run extracted code + the test asserts in a subprocess. Pass iff exit 0."""
+# Set by check_python_exec when the test prints __EXEC_SECONDS__=<t> (used to
+# record how long the *generated* code took to run, e.g. crossing big CSVs).
+_LAST_EXEC_SECONDS = None
+
+
+def check_python_exec(text, test, code_timeout=10, files=None, copy_from=None, **_):
+    """Run extracted code + the test asserts in a subprocess. Pass iff exit 0.
+    `files` (name -> content) are written into the run dir; `copy_from` is a list
+    of file paths copied into the run dir (for large fixtures like 50k-row CSVs).
+    The script runs with that dir as cwd, so generated code reads by relative name.
+    If the test prints `__EXEC_SECONDS__=<float>`, that is recorded as the
+    generated code's runtime."""
+    global _LAST_EXEC_SECONDS
     code = extract_code(text)
     program = code + "\n\n# ---- harness ----\n" + test + "\nprint('__BENCH_OK__')\n"
-    with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False) as f:
-        f.write(program)
-        path = f.name
-    try:
-        proc = subprocess.run([sys.executable, path],
-                              capture_output=True, text=True, timeout=code_timeout)
+    with tempfile.TemporaryDirectory() as d:
+        for name, content in (files or {}).items():
+            with open(os.path.join(d, name), "w") as f:
+                f.write(content)
+        for src in (copy_from or []):
+            srcpath = src if os.path.isabs(src) else os.path.join(HERE, src)
+            shutil.copy(srcpath, os.path.join(d, os.path.basename(srcpath)))
+        path = os.path.join(d, "_bench_run.py")
+        with open(path, "w") as f:
+            f.write(program)
+        try:
+            proc = subprocess.run([sys.executable, path], capture_output=True,
+                                  text=True, timeout=code_timeout, cwd=d)
+        except subprocess.TimeoutExpired:
+            return False
+        m = re.search(r"__EXEC_SECONDS__=([\d.]+)", proc.stdout)
+        if m:
+            _LAST_EXEC_SECONDS = float(m.group(1))
         return proc.returncode == 0 and "__BENCH_OK__" in proc.stdout
-    except subprocess.TimeoutExpired:
+
+
+# ---- instruction-following (IFEval-style) + misc verifiable checks ----------
+def check_forbidden(text, values, **_):
+    low = text.lower()
+    return not any(str(v).lower() in low for v in values)
+
+
+def check_ordering(text, values, **_):
+    """All substrings appear, each after the previous (case-insensitive)."""
+    low = text.lower()
+    pos = -1
+    for v in values:
+        i = low.find(str(v).lower(), pos + 1)
+        if i < 0:
+            return False
+        pos = i
+    return True
+
+
+def check_bullet_count(text, value, **_):
+    n = sum(1 for ln in text.splitlines()
+            if re.match(r"\s*(?:[-*•]|\d+[.)])\s+", ln))
+    return n == value
+
+
+def check_line_count(text, value=None, min=None, max=None, **_):
+    n = sum(1 for ln in text.splitlines() if ln.strip())
+    if value is not None:
+        return n == value
+    return (min is None or n >= min) and (max is None or n <= max)
+
+
+def check_ends_with(text, value, **_):
+    return text.strip().endswith(str(value))
+
+
+def check_starts_with(text, value, **_):
+    return text.strip().startswith(str(value))
+
+
+def check_json_valid(text, required_keys=None, **_):
+    """Response parses as a JSON object (optionally containing required keys)."""
+    raw = extract_code(text).strip()
+    s, e = raw.find("{"), raw.rfind("}")
+    if s < 0 or e <= s:
         return False
-    finally:
-        os.unlink(path)
+    try:
+        obj = json.loads(raw[s:e + 1])
+    except (ValueError, TypeError):
+        return False
+    if required_keys:
+        return isinstance(obj, dict) and all(k in obj for k in required_keys)
+    return True
+
+
+def check_numeric(text, value, **_):
+    """The last number in the response equals `value` (commas/$ tolerated)."""
+    nums = _NUM_RE.findall(text)
+    if not nums:
+        return False
+    try:
+        return abs(float(nums[-1].replace(",", "")) - float(value)) < 1e-6
+    except ValueError:
+        return False
 
 
 CHECKERS = {
@@ -358,6 +473,15 @@ CHECKERS = {
     "min_words": check_min_words,
     "max_words": check_max_words,
     "python_exec": check_python_exec,
+    # instruction-following / verifiable
+    "forbidden": check_forbidden,
+    "ordering": check_ordering,
+    "bullet_count": check_bullet_count,
+    "line_count": check_line_count,
+    "ends_with": check_ends_with,
+    "starts_with": check_starts_with,
+    "json_valid": check_json_valid,
+    "numeric": check_numeric,
 }
 
 
@@ -381,6 +505,58 @@ def score_response(text, checks, cfg):
 
 
 # ============================================================================
+# Reference-benchmark graders (one item = one task from a vendored dataset)
+# Each grader takes (response_text, item, cfg) -> bool.
+# ============================================================================
+def grade_code(text, item, cfg):
+    """HumanEval / MBPP style: run generated code + the item's test asserts."""
+    return check_python_exec(text, item["test"], code_timeout=cfg["code_timeout"])
+
+
+_NUM_RE = re.compile(r"-?\d[\d,]*(?:\.\d+)?")
+
+
+def grade_numeric(text, item, cfg):
+    """GSM8K style: compare the LAST number in the response to the gold answer."""
+    nums = _NUM_RE.findall(text)
+    if not nums:
+        return False
+    got = nums[-1].replace(",", "")
+    exp = str(item["answer"]).replace(",", "").strip()
+    try:
+        return abs(float(got) - float(exp)) < 1e-6
+    except ValueError:
+        return got == exp
+
+
+_MC_RE = re.compile(r"\b([A-J])\b")
+
+
+def grade_mc(text, item, cfg):
+    """MMLU-Pro style: pick the chosen letter (A-J) and compare to the gold."""
+    exp = str(item["answer"]).strip().upper()
+    t = text.upper()
+    m = re.search(r"ANSWER\D{0,12}([A-J])\b", t)   # "the answer is C"
+    if m:
+        return m.group(1) == exp
+    found = _MC_RE.findall(t)                        # else last lone letter
+    return bool(found) and found[-1] == exp
+
+
+GRADERS = {"code": grade_code, "numeric": grade_numeric, "mc": grade_mc}
+
+
+def load_jsonl(path):
+    items = []
+    with open(path) as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                items.append(json.loads(line))
+    return items
+
+
+# ============================================================================
 # Formatting
 # ============================================================================
 def fmt(values, dec=1):
@@ -398,7 +574,18 @@ def mean_or_none(values):
 # ============================================================================
 # Benchmark loop
 # ============================================================================
+def _require_fixtures(test):
+    """Raise FileNotFoundError if any check needs a copy_from file that's missing."""
+    for chk in test.get("checks", []) or []:
+        for src in chk.get("copy_from", []) or []:
+            p = src if os.path.isabs(src) else os.path.join(HERE, src)
+            if not os.path.exists(p):
+                raise FileNotFoundError(f"{src} (run: python3 make_csv_fixtures.py)")
+
+
 def bench_one(runner, engine, model, test, cfg):
+    global _LAST_EXEC_SECONDS
+    _require_fixtures(test)
     prompt = resolve_prompt(test)
     engine = dict(engine)
     engine["_current_test_id"] = test["id"]
@@ -408,7 +595,7 @@ def bench_one(runner, engine, model, test, cfg):
     for _ in range(cfg["warmup"]):
         runner(engine, model, prompt, cfg)
 
-    gens, prefills, walls, scores = [], [], [], []
+    gens, prefills, walls, scores, code_secs = [], [], [], [], []
     last = {}
     for i in range(cfg["iters"]):
         res = runner(engine, model, prompt, cfg)
@@ -416,19 +603,58 @@ def bench_one(runner, engine, model, test, cfg):
         if res["gen_tps"]:    gens.append(res["gen_tps"])
         if res["prompt_tps"]: prefills.append(res["prompt_tps"])
         walls.append(res["wall"])
+        _LAST_EXEC_SECONDS = None
         score, detail = score_response(res["text"], test.get("checks"), cfg)
         if score is not None:
             scores.append(score)
+        if _LAST_EXEC_SECONDS is not None:
+            code_secs.append(_LAST_EXEC_SECONDS)
         g = f"{res['gen_tps']:.1f}" if res["gen_tps"] else "n/a"
         p = f"{res['prompt_tps']:.0f}" if res["prompt_tps"] else "n/a"
         s = f"{score*100:.0f}%" if score is not None else "n/a"
+        extra = f" | code {_LAST_EXEC_SECONDS:.2f}s" if _LAST_EXEC_SECONDS is not None else ""
         print(f"    iter {i+1}/{cfg['iters']}: gen {g} tok/s | prefill {p} tok/s "
-              f"| score {s}  ({res['wall']:.1f}s)", flush=True)
+              f"| score {s}{extra}  ({res['wall']:.1f}s)", flush=True)
 
     return {
         "gens": gens, "prefills": prefills, "walls": walls, "scores": scores,
-        "last": last, "prompt": prompt,
+        "code_secs": code_secs, "last": last, "prompt": prompt,
     }
+
+
+def bench_dataset(runner, engine, model, test, cfg):
+    """Run a vendored reference benchmark: one model call per item, graded
+    pass/fail. Accuracy is the fraction solved; speed is averaged over items."""
+    spec = test["dataset"]
+    path = spec["file"] if os.path.isabs(spec["file"]) else os.path.join(HERE, spec["file"])
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"{path} (run: python3 fetch_datasets.py)")
+    items = load_jsonl(path)
+    if spec.get("limit"):
+        items = items[:spec["limit"]]
+    grader = GRADERS[spec["grader"]]
+    engine = dict(engine)
+    engine["_current_test_id"] = test["id"]
+
+    if cfg["warmup"] and items:   # warm once on the first prompt
+        runner(engine, model, items[0]["prompt"], cfg)
+
+    gens, prefills, walls, scores, detail = [], [], [], [], []
+    last = {}
+    for it in items:
+        res = runner(engine, model, it["prompt"], cfg)
+        last = res
+        if res["gen_tps"]:    gens.append(res["gen_tps"])
+        if res["prompt_tps"]: prefills.append(res["prompt_tps"])
+        walls.append(res["wall"])
+        ok = bool(grader(res["text"], it, cfg))
+        scores.append(1.0 if ok else 0.0)
+        detail.append((it["id"], ok, res["text"]))
+    solved = int(sum(scores))
+    print(f"    -> solved {solved}/{len(items)} "
+          f"({100*solved/len(items):.0f}%)", flush=True)
+    return {"gens": gens, "prefills": prefills, "walls": walls,
+            "scores": scores, "last": last, "detail": detail, "prompt": ""}
 
 
 def select(items, key, needle):
@@ -457,6 +683,10 @@ def main():
     config = load_config(args.config)
     cfg = config["defaults"]
     engines = config["engines"]
+    # apply retry/backoff settings from defaults (if present)
+    _RETRY["max_retries"] = cfg.get("max_retries", _RETRY["max_retries"])
+    _RETRY["base_delay"] = cfg.get("retry_base_delay", _RETRY["base_delay"])
+    _RETRY["cap"] = cfg.get("retry_cap", _RETRY["cap"])
 
     models = config["models"]
     if args.engine:
@@ -479,8 +709,12 @@ def main():
             print(f"  - {m['name']}  [{m['engine']}:{m['model']}]")
         print("Tests:")
         for t in tests:
-            print(f"  - {t['id']}  ({t.get('category','-')}, "
-                  f"{len(t.get('checks', []))} checks)")
+            if "dataset" in t:
+                d = t["dataset"]
+                desc = f"dataset {d['file']} grader={d['grader']} limit={d.get('limit','all')}"
+            else:
+                desc = f"{len(t.get('checks', []))} checks"
+            print(f"  - {t['id']}  ({t.get('category','-')}, {desc})")
         return
 
     os.makedirs(RESULTS_DIR, exist_ok=True)
@@ -494,15 +728,28 @@ def main():
         model_rows = []
         responses = []
         for test in tests:
-            print(f"  test [{test['id']}] ({test.get('category','-')}):", flush=True)
+            is_dataset = "dataset" in test
+            kind = "dataset" if is_dataset else "prompt"
+            print(f"  test [{test['id']}] ({test.get('category','-')}, {kind}):", flush=True)
+            # per-test overrides (datasets usually need more tokens, 1 iter)
+            eff = dict(cfg)
+            for k in ("max_tokens", "num_ctx", "iters", "warmup"):
+                if k in test:
+                    eff[k] = test[k]
             try:
-                r = bench_one(runner, engine, m["model"], test, cfg)
+                if is_dataset:
+                    r = bench_dataset(runner, engine, m["model"], test, eff)
+                else:
+                    r = bench_one(runner, engine, m["model"], test, eff)
             except urllib.error.HTTPError as e:
                 print(f"    [HTTP {e.code}] {e.read().decode('utf-8','ignore')[:200]}", flush=True)
                 continue
             except urllib.error.URLError as e:
                 print(f"    [connection failed: {e.reason}] is the server running?", flush=True)
                 break  # server down -> skip rest of this model
+            except FileNotFoundError as e:
+                print(f"    [skipped] missing file: {e}", flush=True)
+                continue
             except Exception as e:
                 print(f"    [failed] {e}", flush=True)
                 continue
@@ -511,12 +758,15 @@ def main():
             prefill = mean_or_none(r["prefills"])
             wall = mean_or_none(r["walls"])
             score = mean_or_none(r["scores"])
+            code_exec = mean_or_none(r.get("code_secs") or [])
             ptoks = r["last"].get("prompt_n")
             print(f"    -> generation : {fmt(r['gens'])} tok/s", flush=True)
             print(f"    -> prefill    : {fmt(r['prefills'], 0)} tok/s  (prompt = {ptoks} tokens)", flush=True)
             print(f"    -> wall total : {wall:.2f} s", flush=True)
             if score is not None:
                 print(f"    -> accuracy   : {score*100:.0f}%", flush=True)
+            if code_exec is not None:
+                print(f"    -> code runtime: {code_exec:.2f} s (generated code)", flush=True)
 
             row = {
                 "model": m["name"], "engine": engine["type"], "test": test["id"],
@@ -527,10 +777,17 @@ def main():
                 "prompt_tokens": ptoks or "",
                 "wall_s_mean": round(wall, 2) if wall else "",
                 "accuracy": round(score, 3) if score is not None else "",
+                "code_exec_s_mean": round(code_exec, 3) if code_exec is not None else "",
             }
             model_rows.append(row)
             all_rows.append(row)
-            responses.append((test["id"], r["last"].get("text", "")))
+            if r.get("detail") is not None:   # dataset: list per-item PASS/FAIL
+                blocks = [f"solved {int(sum(r['scores']))}/{len(r['detail'])}\n"]
+                for item_id, ok, text in r["detail"]:
+                    blocks.append(f"\n--- {item_id}: {'PASS' if ok else 'FAIL'} ---\n{text}")
+                responses.append((test["id"], "".join(blocks)))
+            else:
+                responses.append((test["id"], r["last"].get("text", "")))
 
         # ---- write this model's own pair of files ----
         if model_rows:
@@ -604,12 +861,91 @@ def selftest(config_path):
                     "    if not intervals: return []\n    s=sorted(intervals)\n    out=[list(s[0])]\n"
                     "    for a,b in s[1:]:\n        if a<=out[-1][1]: out[-1][1]=max(out[-1][1],b)\n"
                     "        else: out.append([a,b])\n    return out\n```",
+        # instruction-following
+        "if-bullets": "- Python is readable and clean.\n"
+                      "- It has a large standard library.\n"
+                      "- It is widely used.",
+        "if-json": '{"language": "Python", "year": 1991, "typed": false}',
+        "if-format-end": "A hash map stores key-value pairs for fast lookup, "
+                         "such as counting word frequencies. DONE",
+        # data manipulation (code reads the fixture CSVs written by the check)
+        "csv-join-sum": "```python\nimport csv\ndef answer():\n    region={}\n"
+                        "    with open('customers.csv') as f:\n"
+                        "        for r in csv.DictReader(f): region[r['id']]=r['region']\n"
+                        "    total=0\n    with open('orders.csv') as f:\n"
+                        "        for r in csv.DictReader(f):\n"
+                        "            if region.get(r['customer_id'])=='EU': total+=int(r['amount'])\n"
+                        "    return total\n```",
+        "csv-top-product": "```python\nimport csv\nfrom collections import defaultdict\n"
+                        "def answer():\n    rev=defaultdict(float)\n"
+                        "    with open('products.csv') as f:\n"
+                        "        for r in csv.DictReader(f): rev[r['product']]+=int(r['qty'])*float(r['price'])\n"
+                        "    return max(rev, key=rev.get)\n```",
+        "csv-inline-sum": "210",
+        "csv-cross-50k": "```python\nimport csv\ndef answer():\n    region={}\n"
+                        "    with open('users.csv') as f:\n"
+                        "        for r in csv.DictReader(f): region[r['user_id']]=r['region']\n"
+                        "    total=0\n    with open('events.csv') as f:\n"
+                        "        for r in csv.DictReader(f):\n"
+                        "            if region.get(r['user_id'])=='EU': total+=int(r['amount'])\n"
+                        "    return total\n```",
+        # implement-from-spec: a correct reference implementation (also proves
+        # the spec, the test suite, and the formulas are mutually consistent)
+        "impl-pokemon": '''```python
+import math
+TYPE_CHART = {
+    ('fire','grass'):2.0,('fire','water'):0.5,('fire','fire'):0.5,
+    ('water','fire'):2.0,('water','grass'):0.5,('water','water'):0.5,
+    ('grass','water'):2.0,('grass','fire'):0.5,('grass','grass'):0.5,
+}
+def type_multiplier(move_type, target_type):
+    return TYPE_CHART.get((move_type, target_type), 1.0)
+class Move:
+    def __init__(self, name, power, type):
+        self.name = name; self.power = power; self.type = type
+class Pokemon:
+    def __init__(self, name, max_hp, attack, defense, speed, type, moves):
+        self.name = name; self.max_hp = max_hp; self.hp = max_hp
+        self.attack = attack; self.defense = defense; self.speed = speed
+        self.type = type; self.moves = moves
+    def is_fainted(self):
+        return self.hp <= 0
+def damage(attacker, defender, move):
+    base = attacker.attack * move.power / defender.defense
+    mult = type_multiplier(move.type, defender.type)
+    return math.floor(base * mult / 5) + 2
+def apply_damage(defender, dmg):
+    defender.hp = max(0, defender.hp - dmg)
+def battle(p1, p2):
+    for _ in range(100):
+        first, second = (p1, p2) if p1.speed >= p2.speed else (p2, p1)
+        apply_damage(second, damage(first, second, first.moves[0]))
+        if second.is_fainted():
+            return first.name
+        apply_damage(first, damage(second, first, second.moves[0]))
+        if first.is_fainted():
+            return second.name
+    return p1.name if p1.hp >= p2.hp else p2.name
+```''',
     }
+
+    def needs_missing_fixture(test):
+        for chk in test.get("checks", []) or []:
+            for src in chk.get("copy_from", []) or []:
+                p = src if os.path.isabs(src) else os.path.join(HERE, src)
+                if not os.path.exists(p):
+                    return src
+        return None
 
     mock_engine = {"type": "mock"}
     failures = 0
+    prompt_tests = [t for t in config["tests"] if "dataset" not in t]
     print("=== SELFTEST (mock engine, no server) ===")
-    for test in config["tests"]:
+    for test in prompt_tests:
+        miss = needs_missing_fixture(test)
+        if miss:
+            print(f"  [skip] {test['id']:<22} needs {miss} (run make_csv_fixtures.py)")
+            continue
         engine = dict(mock_engine)
         engine["_current_test_id"] = test["id"]
         prompt = resolve_prompt(test)
@@ -621,13 +957,37 @@ def selftest(config_path):
         print(f"  [{flag}] {test['id']:<22} score={score*100 if score is not None else 0:.0f}%  "
               f"checks={detail}")
     # also prove a BAD answer scores < 1 (checks actually discriminate)
-    bad_score, _ = score_response("nope", config["tests"][0].get("checks"), cfg)
-    print(f"  [neg ] bad answer to {config['tests'][0]['id']} scores "
+    bad_score, _ = score_response("nope", prompt_tests[0].get("checks"), cfg)
+    print(f"  [neg ] bad answer to {prompt_tests[0]['id']} scores "
           f"{bad_score*100:.0f}% (should be < 100%)")
+
+    # ---- dataset graders + vendored files ----
+    print("--- dataset graders ---")
+    grader_fails = 0
+    for test in config["tests"]:
+        if "dataset" not in test:
+            continue
+        spec = test["dataset"]
+        path = os.path.join(HERE, spec["file"])
+        if not os.path.exists(path):
+            print(f"  [warn] {test['id']}: {spec['file']} missing (run fetch_datasets.py)")
+            continue
+        items = load_jsonl(path)
+        grader = GRADERS[spec["grader"]]
+        # a wrong answer should fail every item
+        wrong = "definitely not the answer ZZZ"
+        if any(grader(wrong, it, cfg) for it in items):
+            grader_fails += 1
+            print(f"  [FAIL] {test['id']}: a wrong answer scored a pass")
+        else:
+            print(f"  [OK ] {test['id']:<14} {len(items)} items load, "
+                  f"grader={spec['grader']} rejects wrong answers")
+    failures += grader_fails
+
     if failures or bad_score == 1.0:
-        print(f"\nSELFTEST FAILED ({failures} canned answers didn't score 100%).")
+        print(f"\nSELFTEST FAILED ({failures} issues).")
         sys.exit(1)
-    print("\nSELFTEST PASSED: config parses, prompts build, all check types work.")
+    print("\nSELFTEST PASSED: config parses, prompts build, checks + dataset graders work.")
 
 
 if __name__ == "__main__":
