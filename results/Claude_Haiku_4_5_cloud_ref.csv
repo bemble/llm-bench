@@ -1,0 +1,9 @@
+model,engine,test,category,gen_tps_mean,gen_tps_std,prefill_tps_mean,prompt_tokens,wall_s_mean,accuracy
+Claude Haiku 4.5 (cloud ref),anthropic,short-explain,general-short,52.94,4.52,,20,2.01,1.0
+Claude Haiku 4.5 (cloud ref),anthropic,short-reason,general-short,7.72,2.19,,47,1.0,1.0
+Claude Haiku 4.5 (cloud ref),anthropic,long-context,general-long,26.78,9.14,,5878,1.51,1.0
+Claude Haiku 4.5 (cloud ref),anthropic,long-summary,general-long,64.32,6.62,,115,1.24,1.0
+Claude Haiku 4.5 (cloud ref),anthropic,code-fib,code,109.53,29.7,,44,2.6,0.0
+Claude Haiku 4.5 (cloud ref),anthropic,code-palindrome,code,106.85,7.35,,45,2.41,0.0
+Claude Haiku 4.5 (cloud ref),anthropic,code-lru,code-complex,95.43,6.67,,96,2.7,0.0
+Claude Haiku 4.5 (cloud ref),anthropic,code-interval-merge,code-complex,105.82,10.47,,52,2.44,0.0

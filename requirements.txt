@@ -1,0 +1,7 @@
+# Local LLM benchmark dependencies.
+# Install with:  pip3 install -r requirements.txt
+#
+# The harness itself uses only the Python standard library (urllib, csv, etc.).
+# PyYAML is the single dependency, needed to read bench_config.yaml.
+# (A .json config would need nothing at all.)
+PyYAML>=6.0

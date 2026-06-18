@@ -1,0 +1,223 @@
+# =============================================================================
+# Local-LLM benchmark configuration
+# -----------------------------------------------------------------------------
+# Everything the harness needs lives here. To test a NEW model you only edit
+# this file -- no Python changes. Run:  python3 bench_llm.py
+# Filter by engine:                     python3 bench_llm.py --engine ollama
+# Filter by category:                   python3 bench_llm.py --category code
+# List what would run:                  python3 bench_llm.py --list
+# =============================================================================
+
+defaults:
+  max_tokens: 256        # generation budget (same everywhere = comparable decode)
+  num_ctx: 16384         # context window (ollama only; keeps KV cache small)
+  warmup: 1              # discarded warmup runs (model load + cold cache)
+  iters: 5               # measured iterations per (model, test)
+  timeout: 600           # seconds per request
+  code_timeout: 10       # seconds allowed for executing generated code
+
+# -----------------------------------------------------------------------------
+# Engines: how to talk to a server. `type` selects the adapter in bench_llm.py
+# (currently: ollama, lemonade, openai). Add a model below by pointing it at
+# one of these engines.
+# -----------------------------------------------------------------------------
+engines:
+  ollama:
+    type: ollama
+    url: http://192.168.1.199:11434/api/chat
+    # qwen3.x are hybrid reasoning models: with thinking ON they spend the whole
+    # token budget "thinking" and return an EMPTY final answer. think:false makes
+    # them answer directly. Set to true (or remove) only if you raise max_tokens
+    # enough for the model to finish thinking AND answer.
+    think: false
+  lemonade:
+    type: lemonade
+    url: http://localhost:13305/api/v1/chat/completions
+  # Generic OpenAI-compatible endpoint (llama.cpp server, LM Studio, vLLM, ...)
+  # openai_local:
+  #   type: openai
+  #   url: http://localhost:8080/v1/chat/completions
+  #   api_key: "not-needed"
+  # Claude (cloud reference). The API key is read from the env var named below,
+  # NOT stored here:  export ANTHROPIC_API_KEY=sk-ant-...
+  # Speed includes network latency -- use Claude mainly as an accuracy ceiling.
+  anthropic:
+    type: anthropic
+    url: https://api.anthropic.com/v1/messages
+    api_key_env: ANTHROPIC_API_KEY
+  # Mistral (cloud reference). OpenAI-compatible API -> reuses the openai adapter.
+  # Key from env:  export MISTRAL_API_KEY=...   (or put it in .env)
+  # Like Claude, speed includes network latency -- read it as an accuracy ceiling.
+  mistral:
+    type: openai
+    url: https://api.mistral.ai/v1/chat/completions
+    api_key_env: MISTRAL_API_KEY
+
+# -----------------------------------------------------------------------------
+# Models to compare. Comment out the ones you don't have yet.
+# -----------------------------------------------------------------------------
+models:
+  - name: Ollama 4B (MLX, reference)
+    engine: ollama
+    model: qwen3.5:4b-mlx
+  - name: Ollama 27B (MLX)
+    engine: ollama
+    model: qwen3.6:27b-mlx
+  - name: Ollama 35B (MLX)
+    engine: ollama
+    model: qwen3.6:35b-mlx
+  # - name: Lemonade 27B (MTP, GGUF)
+  #   engine: lemonade
+  #   model: Qwen3.6-27B-MTP-GGUF
+  # - name: Lemonade 35B-A3B (MTP, GGUF)
+  #   engine: lemonade
+  #   model: Qwen3.6-35B-A3B-MTP-GGUF
+  # Claude cloud reference (needs ANTHROPIC_API_KEY set). Swap model ids as new
+  # releases land; verify current names at docs.claude.com.
+  - name: Claude Haiku 4.5 (cloud ref)
+    engine: anthropic
+    model: claude-haiku-4-5-20251001
+  - name: Claude Sonnet 4.6 (cloud ref)
+    engine: anthropic
+    model: claude-sonnet-4-6
+  - name: Claude Opus 4.8 (cloud ref)
+    engine: anthropic
+    model: claude-opus-4-8
+  # Mistral cloud reference (needs MISTRAL_API_KEY set). `-latest` aliases track
+  # the current version automatically; pin a dated id if you want reproducibility.
+  - name: Mistral Large 3 (cloud ref)
+    engine: mistral
+    model: mistral-large-latest
+  - name: Mistral Medium 3.1 (cloud ref)
+    engine: mistral
+    model: mistral-medium-latest
+  - name: Mistral Small 4 (cloud ref)
+    engine: mistral
+    model: mistral-small-latest
+  # - name: Magistral Medium (reasoning)
+  #   engine: mistral
+  #   model: magistral-medium-latest
+  # - name: Codestral (code)
+  #   engine: mistral
+  #   model: codestral-latest
+
+# -----------------------------------------------------------------------------
+# Tests. Each test has a category, a prompt (literal or generated), and a list
+# of `checks` that score the response 0..1 (fraction of checks passed).
+#
+# Check types:
+#   keywords_all  values:[...]            all substrings present (case-insensitive)
+#   keywords_any  values:[...] [min: N]   at least N (default 1) present
+#   regex         pattern: "..." [flags:i] pattern matches
+#   max_sentences value: N                <= N sentences
+#   min_words / max_words  value: N       word-count bounds
+#   python_exec   test: |                 extract code from response, run code+test
+#                   <python asserts>       in a subprocess; pass iff exit code 0
+# -----------------------------------------------------------------------------
+tests:
+
+  # ---- general purpose: short --------------------------------------------
+  - id: short-explain
+    category: general-short
+    prompt: |
+      Explain in three sentences what unified memory on a Mac is.
+    checks:
+      - {type: keywords_any, values: [shared, single pool, CPU, GPU], min: 2}
+      - {type: max_sentences, value: 4}
+
+  - id: short-reason
+    category: general-short
+    prompt: |
+      A bat and a ball cost $1.10 in total. The bat costs $1.00 more than the
+      ball. How much does the ball cost? Give only the amount.
+    checks:
+      - {type: regex, pattern: "0\\.05|5 ?cents|\\$0?\\.05"}
+
+  # ---- general purpose: long ---------------------------------------------
+  - id: long-context
+    category: general-long
+    # Generated prompt: a long synthetic document forces a large prefill.
+    prompt_builder:
+      name: long_doc
+      args: {n_sections: 150, target_section: 137}
+    checks:
+      - {type: keywords_all, values: ["137"]}
+      - {type: max_sentences, value: 2}
+
+  - id: long-summary
+    category: general-long
+    prompt: |
+      Summarize the following in exactly two sentences, naming the cause and the
+      outcome.
+
+      In 1816, the eruption of Mount Tambora the previous year filled the
+      atmosphere with ash and sulfate aerosols. This dimmed sunlight across the
+      Northern Hemisphere, causing crop failures, food shortages, and the
+      "Year Without a Summer." The cold, dreary weather also kept a group of
+      writers indoors at Lake Geneva, where Mary Shelley began writing
+      Frankenstein.
+    checks:
+      - {type: keywords_any, values: [Tambora, eruption, volcan, ash, aerosol], min: 1}
+      - {type: keywords_any, values: [crop, famine, food, summer, Frankenstein, cold], min: 1}
+      - {type: max_sentences, value: 3}
+
+  # ---- code generation ----------------------------------------------------
+  - id: code-fib
+    category: code
+    prompt: |
+      Write a Python function `fib(n)` that returns a list of the first n
+      Fibonacci numbers starting from 0. Include a docstring. Return only code.
+    checks:
+      - type: python_exec
+        test: |
+          assert fib(1) == [0], fib(1)
+          assert fib(2) == [0, 1], fib(2)
+          assert fib(7) == [0, 1, 1, 2, 3, 5, 8], fib(7)
+
+  - id: code-palindrome
+    category: code
+    prompt: |
+      Write a Python function `is_palindrome(s)` that returns True if the string
+      is a palindrome ignoring case, spaces, and punctuation. Return only code.
+    checks:
+      - type: python_exec
+        test: |
+          assert is_palindrome("A man, a plan, a canal: Panama") is True
+          assert is_palindrome("race a car") is False
+          assert is_palindrome("") is True
+
+  # ---- complex code generation -------------------------------------------
+  - id: code-lru
+    category: code-complex
+    prompt: |
+      Implement a Python class `LRUCache` with `__init__(self, capacity)`, a
+      `get(self, key)` method that returns the value or -1 if absent, and a
+      `put(self, key, value)` method. When capacity is exceeded, evict the
+      least-recently-used item. get and put must both count as "use". Return
+      only code.
+    checks:
+      - type: python_exec
+        test: |
+          c = LRUCache(2)
+          c.put(1, 1); c.put(2, 2)
+          assert c.get(1) == 1            # 1 used -> 2 is now LRU
+          c.put(3, 3)                     # evicts 2
+          assert c.get(2) == -1
+          c.put(4, 4)                     # evicts 1
+          assert c.get(1) == -1
+          assert c.get(3) == 3
+          assert c.get(4) == 4
+
+  - id: code-interval-merge
+    category: code-complex
+    prompt: |
+      Write a Python function `merge_intervals(intervals)` that takes a list of
+      [start, end] pairs and returns the list of merged, non-overlapping
+      intervals sorted by start. Return only code.
+    checks:
+      - type: python_exec
+        test: |
+          assert merge_intervals([[1,3],[2,6],[8,10],[15,18]]) == [[1,6],[8,10],[15,18]]
+          assert merge_intervals([[1,4],[4,5]]) == [[1,5]]
+          assert merge_intervals([]) == []
+          assert merge_intervals([[5,6],[1,2]]) == [[1,2],[5,6]]

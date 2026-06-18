@@ -1,0 +1,108 @@
+=== Ollama 4B (MLX, reference)  (ollama:qwen3.5:4b-mlx) ===
+
+
+########## short-explain ##########
+Unified Memory on modern Apple silicon Macs pools system and application data into a single address space, allowing the hardware to automatically swap memory contents between the CPU and GPU as needed for high performance. This architecture eliminates traditional memory barriers by enabling seamless data movement without requiring developers to manually manage memory pages or complex cache-coherence protocols. Consequently, software can leverage this unified access to achieve higher computational efficiency, particularly benefiting graphics rendering tasks like game development and video editing.
+
+########## short-reason ##########
+$0.05
+
+########## long-context ##########
+Section 137 discusses topic 137 and explains how item 137 relates to items 136 and 138 while listing trade-offs for 137.
+
+########## long-summary ##########
+The 1815 eruption of Mount Tambora caused global crop failures and the "Year Without a Summer" by blanketing the atmosphere with ash and aerosols that blocked sunlight. These climatic conditions forced a group of writers into isolation at Lake Geneva, which led to Mary Shelley beginning her novel *Frankenstein*.
+
+########## code-fib ##########
+```python
+def fib(n):
+    """
+    Generate the first n Fibonacci numbers starting from 0.
+
+    Args:
+        n (int): The number of Fibonacci numbers to generate. Must be >= 0.
+
+    Returns:
+        list[int]: A list containing the first n Fibonacci numbers.
+
+    Examples:
+        >>> fib(5)
+        [0, 1, 1, 2, 3]
+
+        >>> fib(10)
+        [0, 1, 1, 2, 3, 5, 8, 13, 21, 34]
+    """
+    if n <= 0:
+        return []
+    
+    sequence = [0, 1]
+    while len(sequence) < n:
+        next_val = sequence[-1] + sequence[-2]
+        sequence.append(next_val)
+    
+    return sequence[:n]
+```
+
+########## code-palindrome ##########
+```python
+def is_palindrome(s):
+    # Remove non-alphanumeric characters and convert to lowercase
+    cleaned = ''.join(char.lower() for char in s if char.isalnum())
+    
+    # Check if the cleaned string equals its reverse
+    return cleaned == cleaned[::-1]
+```
+
+########## code-lru ##########
+```python
+from collections import OrderedDict
+
+class LRUCache:
+    def __init__(self, capacity: int):
+        self.capacity = capacity
+        # OrderedDict maintains insertion order; keys are inserted on access (put/get).
+        # To remove LRU easily, we pop from the left.
+        self._cache = OrderedDict()
+
+    def get(self, key: int) -> int:
+        if key not in self._cache:
+            return -1
+        
+        # Move to end (most recently used) and re-insert it at the end of the LRU chain
+        self._cache.move_to_end(key)
+        return self._cache[key]
+
+    def put(self, key: int, value: int) -> None:
+        if key in self._cache:
+            # Update existing key: change value and move to end (MRU)
+            self._cache[key] = value
+            self._cache.move_to_end(key)
+        else:
+            # If cache is full, remove the least recently used item (leftmost)
+            if len(self._cache) == self.capacity:
+                self._cache.popitem(last=False)  # Removes and returns item from leftmost
+
+########## code-interval-merge ##########
+```python
+def merge_intervals(intervals):
+    if not intervals:
+        return []
+
+    # Sort intervals based on the start time
+    intervals.sort(key=lambda x: x[0])
+    
+    merged = [intervals[0]]
+    
+    for current in intervals[1:]:
+        last = merged[-1]
+        
+        # If there is overlap, merge them; otherwise, append next interval
+        if current[0] < last[1]:
+            # Update end to be the max of both ends
+            last[1] = max(last[1], current[1])
+        else:
+            # No overlap, add current as a new interval
+            merged.append(current)
+            
+    return merged
+```

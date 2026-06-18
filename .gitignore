@@ -1,0 +1,11 @@
+# Never commit real secrets
+.env
+
+# Benchmark outputs: track the per-model CSV/TXT (so CI can build the dashboard
+# from them), but ignore the generated dashboard + the Pages build dir.
+results/dashboard.html
+_site/
+
+# Python
+__pycache__/
+*.pyc

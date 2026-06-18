@@ -1,0 +1,9 @@
+model,engine,test,category,gen_tps_mean,gen_tps_std,prefill_tps_mean,prompt_tokens,wall_s_mean,accuracy
+Mistral Small 4 (cloud ref),openai,short-explain,general-short,87.79,5.04,,28,1.03,1.0
+Mistral Small 4 (cloud ref),openai,short-reason,general-short,13.14,1.06,,55,0.38,1.0
+Mistral Small 4 (cloud ref),openai,long-context,general-long,66.75,1.79,,6439,0.66,1.0
+Mistral Small 4 (cloud ref),openai,long-summary,general-long,69.4,27.86,,118,1.49,1.0
+Mistral Small 4 (cloud ref),openai,code-fib,code,131.67,3.76,,50,0.95,1.0
+Mistral Small 4 (cloud ref),openai,code-palindrome,code,81.74,5.1,,50,0.58,1.0
+Mistral Small 4 (cloud ref),openai,code-lru,code-complex,145.93,11.87,,97,1.18,0.8
+Mistral Small 4 (cloud ref),openai,code-interval-merge,code-complex,133.02,1.87,,60,0.73,1.0

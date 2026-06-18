@@ -1,0 +1,9 @@
+model,engine,test,category,gen_tps_mean,gen_tps_std,prefill_tps_mean,prompt_tokens,wall_s_mean,accuracy
+Claude Sonnet 4.6 (cloud ref),anthropic,short-explain,general-short,27.17,1.94,,20,4.28,1.0
+Claude Sonnet 4.6 (cloud ref),anthropic,short-reason,general-short,4.52,1.13,,47,2.09,1.0
+Claude Sonnet 4.6 (cloud ref),anthropic,long-context,general-long,17.19,3.45,,5878,2.31,1.0
+Claude Sonnet 4.6 (cloud ref),anthropic,long-summary,general-long,26.74,2.39,,115,2.81,1.0
+Claude Sonnet 4.6 (cloud ref),anthropic,code-fib,code,61.76,6.87,,44,3.93,1.0
+Claude Sonnet 4.6 (cloud ref),anthropic,code-palindrome,code,27.0,1.77,,45,2.08,1.0
+Claude Sonnet 4.6 (cloud ref),anthropic,code-lru,code-complex,61.16,3.11,,96,3.18,1.0
+Claude Sonnet 4.6 (cloud ref),anthropic,code-interval-merge,code-complex,41.6,3.77,,52,3.04,1.0

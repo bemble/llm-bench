@@ -1,0 +1,9 @@
+model,engine,test,category,gen_tps_mean,gen_tps_std,prefill_tps_mean,prompt_tokens,wall_s_mean,accuracy
+Claude Opus 4.8 (cloud ref),anthropic,short-explain,general-short,44.76,3.12,,26,3.63,1.0
+Claude Opus 4.8 (cloud ref),anthropic,short-reason,general-short,3.5,0.59,,56,1.78,1.0
+Claude Opus 4.8 (cloud ref),anthropic,long-context,general-long,16.26,2.86,,7085,2.79,1.0
+Claude Opus 4.8 (cloud ref),anthropic,long-summary,general-long,43.97,14.29,,173,3.76,1.0
+Claude Opus 4.8 (cloud ref),anthropic,code-fib,code,59.55,15.22,,56,4.06,1.0
+Claude Opus 4.8 (cloud ref),anthropic,code-palindrome,code,32.67,4.95,,58,1.97,1.0
+Claude Opus 4.8 (cloud ref),anthropic,code-lru,code-complex,72.78,10.95,,111,3.62,0.0
+Claude Opus 4.8 (cloud ref),anthropic,code-interval-merge,code-complex,51.53,13.73,,70,3.28,1.0

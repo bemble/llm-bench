@@ -1,0 +1,53 @@
+name: Build & deploy benchmark dashboard
+
+# Regenerates results/dashboard.html from the committed results/*.csv and
+# publishes it to GitHub Pages. The benchmark itself runs locally (CI can't
+# reach your LAN Ollama or run local models) -- commit the CSVs, push, and this
+# workflow rebuilds the dashboard.
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - "results/**.csv"
+      - "make_graphs.py"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch: {}   # also allow running it manually from the Actions tab
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Only one deploy at a time; cancel superseded runs.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      # make_graphs.py is pure standard library -- nothing to install.
+      - name: Build dashboard
+        run: python3 make_graphs.py --out _site/index.html
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

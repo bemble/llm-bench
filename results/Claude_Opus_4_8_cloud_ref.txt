@@ -1,0 +1,100 @@
+=== Claude Opus 4.8 (cloud ref)  (anthropic:claude-opus-4-8) ===
+
+
+########## short-explain ##########
+Unified memory on a Mac is a system architecture where the CPU, GPU, and other processors share a single pool of high-bandwidth memory, rather than having separate, dedicated memory for each component. This design, introduced with Apple Silicon chips, allows different processors to access the same data without copying it back and forth, improving speed and efficiency. As a result, tasks like graphics rendering and machine learning can perform better while using memory more effectively, though the memory is built into the chip and cannot be upgraded later.
+
+########## short-reason ##########
+$0.05
+
+########## long-context ##########
+Section 137 discusses topic 137, explaining how item 137 relates to items 136 and 138, and listing its trade-offs.
+
+########## long-summary ##########
+The 1815 eruption of Mount Tambora filled the atmosphere with ash and sulfate aerosols, dimming sunlight across the Northern Hemisphere and triggering crop failures, food shortages, and the "Year Without a Summer." This same cold, dreary weather confined a group of writers indoors at Lake Geneva, where Mary Shelley began writing Frankenstein.
+
+########## code-fib ##########
+```python
+def fib(n):
+    """
+    Return a list of the first n Fibonacci numbers starting from 0.
+
+    Args:
+        n (int): The number of Fibonacci numbers to generate. Must be non-negative.
+
+    Returns:
+        list: A list containing the first n Fibonacci numbers.
+
+    Examples:
+        >>> fib(0)
+        []
+        >>> fib(1)
+        [0]
+        >>> fib(5)
+        [0, 1, 1, 2, 3]
+    """
+    sequence = []
+    a, b = 0, 1
+    for _ in range(n):
+        sequence.append(a)
+        a, b = b, a + b
+    return sequence
+```
+
+########## code-palindrome ##########
+```python
+def is_palindrome(s):
+    cleaned = [c.lower() for c in s if c.isalnum()]
+    return cleaned == cleaned[::-1]
+```
+
+########## code-lru ##########
+```python
+class Node:
+    def __init__(self, key=0, value=0):
+        self.key = key
+        self.value = value
+        self.prev = None
+        self.next = None
+
+
+class LRUCache:
+    def __init__(self, capacity):
+        self.capacity = capacity
+        self.cache = {}
+        self.head = Node()
+        self.tail = Node()
+        self.head.next = self.tail
+        self.tail.prev = self.head
+
+    def _remove(self, node):
+        node.prev.next = node.next
+        node.next.prev = node.prev
+
+    def _add_to_front(self, node):
+        node.prev = self.head
+        node.next = self.head.next
+        self.head.next.prev = node
+        self.head.next = node
+
+    def get(self, key):
+        if key not in self.cache:
+            return -1
+
+########## code-interval-merge ##########
+```python
+def merge_intervals(intervals):
+    if not intervals:
+        return []
+    
+    intervals = sorted(intervals, key=lambda x: x[0])
+    merged = [intervals[0][:]]
+    
+    for start, end in intervals[1:]:
+        if start <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], end)
+        else:
+            merged.append([start, end])
+    
+    return merged
+```
